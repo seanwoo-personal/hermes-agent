@@ -32,7 +32,7 @@ const typographyCSS = [
   extractRule(".font-mono-ui {"),
 ].join("\n");
 
-const contentSizeCSS = [
+const rawContentSizeCSS = [
   ".text-xs { font-size: 0.75rem; }",
   ".text-sm { font-size: 0.875rem; }",
   ".text-\\[0\\.65rem\\] { font-size: 0.65rem; }",
@@ -49,6 +49,13 @@ const contentSizeCSS = [
   extractRule("main .text-\\[10px\\] {"),
   extractRule("main .text-\\[11px\\] {"),
 ].join("\n");
+
+function contentSizeCSS(rootSize: number): string {
+  return rawContentSizeCSS.replace(
+    /max\((\d*\.?\d+)px,\s*(\d*\.?\d+)rem\)/g,
+    (_, pixels, rem) => `${Math.max(Number(pixels), Number(rem) * rootSize)}px`,
+  );
+}
 
 afterEach(() => {
   document.head.innerHTML = "";
@@ -118,7 +125,7 @@ describe("Noto Sans runtime typography boundary", () => {
 
   it("enlarges main content utilities while leaving navigation utility sizes unchanged", () => {
     const style = document.createElement("style");
-    style.textContent = `${typographyCSS}\n${contentSizeCSS}`;
+    style.textContent = `${typographyCSS}\n${contentSizeCSS(15)}\nhtml { font-size: 15px; }`;
     document.head.appendChild(style);
     document.body.innerHTML = `
       <aside><span id="nav-xs" class="text-xs">Navigation</span></aside>
@@ -143,5 +150,11 @@ describe("Noto Sans runtime typography boundary", () => {
     expect(getComputedStyle(document.getElementById("body-eleven")!).fontSize).toBe("13px");
     expect(getComputedStyle(document.getElementById("body-xs")!).fontSize).toBe("14px");
     expect(getComputedStyle(document.getElementById("body-sm")!).fontSize).toBe("15px");
+
+    style.textContent = `${typographyCSS}\n${contentSizeCSS(18)}\nhtml { font-size: 18px; }`;
+    expect(getComputedStyle(document.getElementById("body-default")!).fontSize).toBe("18px");
+    expect(getComputedStyle(document.getElementById("body-micro")!).fontSize).toBe("14.625px");
+    expect(getComputedStyle(document.getElementById("body-xs")!).fontSize).toBe("15.75px");
+    expect(getComputedStyle(document.getElementById("body-sm")!).fontSize).toBe("18px");
   });
 });

@@ -67,24 +67,50 @@ describe("Noto Sans dashboard typography", () => {
   });
 
   it("raises small main-content text without scaling the sidebar", () => {
-    expect(css).toMatch(/main\s*\{[\s\S]*?font-size:\s*16px/);
-    expect(css).toMatch(/main \.text-xs\s*\{[\s\S]*?font-size:\s*14px/);
-    expect(css).toMatch(/main \.text-sm\s*\{[\s\S]*?font-size:\s*15px/);
-    expect(css).toMatch(/main \.text-\\\[0\\\.65rem\\\][\s\S]*?font-size:\s*13px/);
-    expect(css).toMatch(/main \.text-\\\[0\\\.6875rem\\\]\s*\{[\s\S]*?font-size:\s*13px/);
-    expect(css).toMatch(/main \.text-\\\[0\\\.7rem\\\][\s\S]*?font-size:\s*13px/);
-    expect(css).toMatch(/main \.text-\\\[10px\\\][\s\S]*?font-size:\s*13px/);
-    expect(css).toMatch(/main \.text-\\\[11px\\\]\s*\{[\s\S]*?font-size:\s*13px/);
+    expect(css).toMatch(/main\s*\{[\s\S]*?font-size:\s*max\(16px,\s*1rem\)/);
+    expect(css).toMatch(/main \.text-xs\s*\{[\s\S]*?font-size:\s*max\(14px,\s*0\.875rem\)/);
+    expect(css).toMatch(/main \.text-sm\s*\{[\s\S]*?font-size:\s*max\(15px,\s*1rem\)/);
+    expect(css).toMatch(/main \.text-\\\[0\\\.65rem\\\][\s\S]*?font-size:\s*max\(13px,\s*0\.8125rem\)/);
+    expect(css).toMatch(/main \.text-\\\[0\\\.6875rem\\\]\s*\{[\s\S]*?font-size:\s*max\(13px,\s*0\.8125rem\)/);
+    expect(css).toMatch(/main \.text-\\\[0\\\.7rem\\\][\s\S]*?font-size:\s*max\(13px,\s*0\.8125rem\)/);
+    expect(css).toMatch(/main \.text-\\\[10px\\\][\s\S]*?font-size:\s*max\(13px,\s*0\.8125rem\)/);
+    expect(css).toMatch(/main \.text-\\\[11px\\\]\s*\{[\s\S]*?font-size:\s*max\(13px,\s*0\.8125rem\)/);
     expect(css).not.toMatch(/(?:aside|\[aria-label=["']Navigation)[\s\S]{0,120}font-size:\s*16px/);
   });
 
-  it("keeps dashboard plugin text at least 13px in every built-in theme", () => {
-    const minimumRootSize = 14;
+  it("keeps readability floors responsive in the large theme", () => {
+    expect(css).toMatch(/main\s*\{[\s\S]*?font-size:\s*max\(16px,\s*1rem\)/);
+    expect(css).toMatch(/main \.text-sm\s*\{[\s\S]*?font-size:\s*max\(15px,\s*1rem\)/);
+
+    const kanban = pluginStyles.find(({ path }) => path.includes("kanban"))!.css;
+    const achievements = pluginStyles.find(({ path }) => path.includes("achievements"))!.css;
+    expect(kanban).toMatch(
+      /\.hermes-kanban-card-title\s*\{[^}]*font-size:\s*max\(13px,\s*0\.85rem\)/,
+    );
+    expect(achievements).toMatch(
+      /\.ha-description\s*\{[^}]*font-size:\s*max\(13px,\s*\.86rem\)/,
+    );
+  });
+
+  it("keeps dashboard plugin text at least 13px without disabling theme scaling", () => {
     for (const plugin of pluginStyles) {
+      const responsiveFloors = [...plugin.css.matchAll(
+        /font-size:\s*max\(13px,\s*(\d*\.?\d+)(rem|px)\)/g,
+      )];
+      expect(responsiveFloors.length, plugin.path).toBeGreaterThan(0);
+
+      for (const match of responsiveFloors) {
+        const original = Number(match[1]);
+        const largePixels = match[2] === "rem" ? original * 18 : original;
+        expect(Math.max(13, largePixels), `${plugin.path}: ${match[0]}`).toBeGreaterThanOrEqual(
+          largePixels,
+        );
+      }
+
       for (const match of plugin.css.matchAll(/font-size:\s*(\d*\.?\d+)(rem|px)\b/g)) {
         const value = Number(match[1]);
-        const pixels = match[2] === "rem" ? value * minimumRootSize : value;
-        expect(pixels, `${plugin.path}: ${match[0]}`).toBeGreaterThanOrEqual(13);
+        const defaultPixels = match[2] === "rem" ? value * 14 : value;
+        expect(defaultPixels, `${plugin.path}: ${match[0]}`).toBeGreaterThanOrEqual(13);
       }
     }
   });

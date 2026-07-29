@@ -193,44 +193,43 @@ samp *,
 
 /* Page content was inheriting DS micro sizes as small as 10.3px at the
    default 15px root. Raise only the reading surface; sidebar/navigation keeps
-   its established compact scale. Pixel values make this consistent across
-   built-in themes whose root base sizes differ. */
+   its established compact scale. Responsive floors preserve larger themes. */
 main {
-  font-size: 16px;
+  font-size: max(16px, 1rem);
 }
 
 main .text-\[0\.65rem\] {
-  font-size: 13px;
+  font-size: max(13px, 0.8125rem);
   line-height: 1.35;
 }
 
 main .text-\[0\.6875rem\] {
-  font-size: 13px;
+  font-size: max(13px, 0.8125rem);
   line-height: 1.35;
 }
 
 main .text-\[0\.7rem\] {
-  font-size: 13px;
+  font-size: max(13px, 0.8125rem);
   line-height: 1.35;
 }
 
 main .text-\[10px\] {
-  font-size: 13px;
+  font-size: max(13px, 0.8125rem);
   line-height: 1.35;
 }
 
 main .text-\[11px\] {
-  font-size: 13px;
+  font-size: max(13px, 0.8125rem);
   line-height: 1.35;
 }
 
 main .text-xs {
-  font-size: 14px;
+  font-size: max(14px, 0.875rem);
   line-height: 1.4;
 }
 
 main .text-sm {
-  font-size: 15px;
+  font-size: max(15px, 1rem);
   line-height: 1.5;
 }
 

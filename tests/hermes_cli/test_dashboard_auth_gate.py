@@ -77,6 +77,13 @@ def test_loopback_host_header_validation_still_enforced(client_loopback):
     assert r.status_code == 400
 
 
+def test_dashboard_auth_gate_allows_noto_sans_font_assets():
+    """Login/bootstrap can load the bundled dashboard UI font without a session."""
+    from hermes_cli.dashboard_auth.middleware import _path_is_public
+
+    assert _path_is_public("/fonts-noto-sans/NotoSansKR-Variable.ttf")
+
+
 # ---------------------------------------------------------------------------
 # should_require_auth predicate (Task 0.2)
 # ---------------------------------------------------------------------------

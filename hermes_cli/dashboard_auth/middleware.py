@@ -58,6 +58,7 @@ _GATE_PUBLIC_PREFIXES: tuple[str, ...] = (
     "/favicon.ico",
     "/ds-assets/",
     "/fonts/",
+    "/fonts-noto-sans/",
     "/fonts-terminal/",
 )
 
