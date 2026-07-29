@@ -28,6 +28,7 @@ import type {
   ThemeSeriesColors,
   ThemeTypography,
 } from "./types";
+import { sanitizeThemeCustomCSS } from "./typography-lock";
 import { api } from "@/lib/api";
 
 /** LocalStorage key — pre-applied before the React tree mounts to avoid
@@ -272,7 +273,7 @@ function applyCustomCSS(css: string | undefined) {
     el.setAttribute("data-hermes-theme-css", "true");
     document.head.appendChild(el);
   }
-  el.textContent = css;
+  el.textContent = sanitizeThemeCustomCSS(css);
 }
 
 function applyLayoutVariant(variant: ThemeLayoutVariant | undefined) {

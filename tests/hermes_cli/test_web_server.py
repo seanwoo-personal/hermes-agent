@@ -3326,6 +3326,32 @@ class TestWebServerEndpoints:
 
         assert seen_encodings == {"index": "utf-8", "css": "utf-8"}
 
+    def test_spa_css_prefix_rewrites_suit_font_assets(self, monkeypatch, tmp_path):
+        from fastapi import FastAPI
+        from starlette.testclient import TestClient
+        import hermes_cli.web_server as ws
+
+        dist = tmp_path / "web_dist"
+        assets = dist / "assets"
+        assets.mkdir(parents=True)
+        (dist / "index.html").write_text("<html></html>", encoding="utf-8")
+        (assets / "app.css").write_text(
+            "@font-face { src: url('/fonts-suit/SUIT-Medium.otf'); }",
+            encoding="utf-8",
+        )
+
+        monkeypatch.setattr(ws, "WEB_DIST", dist)
+        app_ = FastAPI()
+        ws.mount_spa(app_)
+
+        response = TestClient(app_).get(
+            "/assets/app.css",
+            headers={"x-forwarded-prefix": "/hermes"},
+        )
+
+        assert response.status_code == 200
+        assert "url('/hermes/fonts-suit/SUIT-Medium.otf')" in response.text
+
     def test_headless_serve_disables_spa_even_with_a_dist(self, monkeypatch, tmp_path):
         """`hermes serve` (HERMES_SERVE_HEADLESS) must NOT serve the SPA even
         when a built dist is present — only the API/WS surface is reachable."""

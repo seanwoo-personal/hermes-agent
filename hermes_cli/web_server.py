@@ -16665,7 +16665,13 @@ def mount_spa(application: FastAPI):
         prefix = _normalise_prefix(request.headers.get("x-forwarded-prefix"))
         css = css_path.read_text(encoding="utf-8")
         if prefix:
-            for asset_dir in ("/fonts/", "/fonts-terminal/", "/ds-assets/", "/assets/"):
+            for asset_dir in (
+                "/fonts/",
+                "/fonts-suit/",
+                "/fonts-terminal/",
+                "/ds-assets/",
+                "/assets/",
+            ):
                 css = css.replace(f"url({asset_dir}", f"url({prefix}{asset_dir}")
                 css = css.replace(f"url(\"{asset_dir}", f"url(\"{prefix}{asset_dir}")
                 css = css.replace(f"url('{asset_dir}", f"url('{prefix}{asset_dir}")

@@ -1,16 +1,33 @@
 @import 'tailwindcss';
-/* `fonts.css` must come BEFORE `globals.css`: as of @nous-research/ui 0.14.x,
-   `globals.css` only declares the `--font-*` CSS variables (Collapse, Rules
-   Compressed/Expanded, Mondwest). The `@font-face` registrations live in
-   `fonts.css`, so without this import the DS variables resolve to font
-   families the browser never loads and components fall back to a system
-   stack (Tabs, Segmented, Typography, Buttons, etc. all look unstyled). */
-@import '@nous-research/ui/styles/fonts.css';
+/* Nous component utilities and palette tokens remain in use. Their bundled
+   display font faces are intentionally omitted because Hermes remaps every
+   UI typography token to the locally bundled SUIT family below. */
 @import '@nous-research/ui/styles/globals.css';
 
 /* Scan the published design-system bundle so its utility classes survive
    Tailwind's JIT purge. */
 @source '../node_modules/@nous-research/ui/dist';
+
+/* ------------------------------------------------------------------ */
+/* SUIT — the dashboard UI typeface.                                  */
+/* Original OpenType assets, distributed under SIL OFL 1.1.           */
+/* Medium (500) is the body/UI weight; Bold (700) is emphasis.         */
+/* ------------------------------------------------------------------ */
+
+@font-face {
+  font-family: 'SUIT';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts-suit/SUIT-Medium.otf') format('opentype');
+}
+@font-face {
+  font-family: 'SUIT';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts-suit/SUIT-Bold.otf') format('opentype');
+}
 
 /* ------------------------------------------------------------------ */
 /* JetBrains Mono — bundled for the embedded TUI (/chat tab).          */
@@ -61,10 +78,12 @@
   --background-base: #041c1c;
   --background-alpha: 1;
 
-  /* Typography tokens — rewritten by ThemeProvider. Defaults match the
-     system stack so themes that don't override look native. */
-  --theme-font-sans: system-ui, -apple-system, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
+  /* SUIT is independent of theme/user font overrides so every non-code UI
+     surface remains consistent. Theme typography still owns code/terminal. */
+  --dashboard-font-ui: "SUIT", "Noto Sans KR", "Noto Sans JP", system-ui,
+    -apple-system, "Segoe UI", sans-serif;
+  --theme-font-sans: "SUIT", "Noto Sans KR", "Noto Sans JP", system-ui,
+    -apple-system, "Segoe UI", sans-serif;
   --theme-font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo,
     Consolas, monospace;
   --theme-font-display: var(--theme-font-sans);
@@ -86,12 +105,19 @@
      these as `--series-input-token` / `--series-output-token`. */
   --series-input-token: #ffe6cb;
   --series-output-token: #34d399;
+
+  /* Replace the Nous display/pixel faces at the design-token boundary.
+     Code and terminal output still use --theme-font-mono below. */
+  --font-sans: var(--dashboard-font-ui);
+  --font-rules-compressed: var(--dashboard-font-ui);
+  --font-rules-expanded: var(--dashboard-font-ui);
+  --font-mondwest: var(--dashboard-font-ui);
 }
 
 /* Theme tokens cascade into the document root so every descendant inherits
    the font stack, base size, and letter spacing without explicit calls. */
 html {
-  font-family: var(--theme-font-sans);
+  font-family: var(--dashboard-font-ui);
   font-size: var(--theme-base-size);
   line-height: var(--theme-line-height);
   letter-spacing: var(--theme-letter-spacing);
@@ -101,15 +127,59 @@ html {
 }
 
 body {
-  font-family: var(--theme-font-sans);
+  font-family: var(--dashboard-font-ui);
+  font-weight: 500;
   min-height: 0;
   height: 100%;
   margin: 0;
   overflow: hidden;
 }
 
-code, kbd, pre, samp, .font-mono, .font-mono-ui {
-  font-family: var(--theme-font-mono);
+/* Native form controls and Nous UI buttons must inherit the dashboard face
+   rather than falling back to platform fonts or the DS Courier utility. */
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+strong,
+b,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-weight: 700;
+}
+
+/* SUIT is the hard UI boundary. Explicit code/source/log/terminal surfaces
+   below are excluded and retain a true monospace stack. */
+body :not(code, code *, kbd, kbd *, pre, pre *, samp, samp *, .font-code, .font-code *, .xterm, .xterm *) {
+  font-family: var(--dashboard-font-ui) !important;
+}
+
+code,
+code *,
+kbd,
+kbd *,
+pre,
+pre *,
+samp,
+samp *,
+.font-code,
+.font-code *,
+.xterm,
+.xterm * {
+  font-family: var(--theme-font-mono) !important;
+  font-weight: 400;
+}
+
+/* Nous' legacy Courier utility is used by natural-language UI fields. */
+.font-courier {
+  font-family: var(--dashboard-font-ui);
 }
 
 /* Density: scale the shadcn spacing utilities via a multiplier. The DS
@@ -118,7 +188,7 @@ code, kbd, pre, samp, .font-mono, .font-mono-ui {
    all proportionally in Tailwind v4. */
 @theme inline {
   --spacing: calc(0.25rem * var(--theme-spacing-mul, 1));
-  --font-sans: var(--theme-font-sans);
+  --font-sans: var(--dashboard-font-ui);
   --font-mono: var(--theme-font-mono);
 }
 
@@ -222,13 +292,9 @@ code { font-size: 0.875rem; }
   display: none;
 }
 
-/* System UI-monospace stack — distinct from `font-courier` (Courier
-   Prime), used for dense data readouts where the display font would
-   break the grid. Routes through the theme's mono stack so themes
-   with a different monospace (JetBrains Mono, IBM Plex Mono, etc.)
-   still apply here. */
+/* Dense data readouts are still part of the UI and therefore use SUIT. */
 .font-mono-ui {
-  font-family: var(--theme-font-mono);
+  font-family: var(--dashboard-font-ui);
 }
 
 /* Subtle grain overlay for badges. */
