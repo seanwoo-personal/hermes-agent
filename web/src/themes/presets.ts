@@ -3,7 +3,7 @@ import type { DashboardTheme, ThemeTypography, ThemeLayout } from "./types";
 /**
  * Built-in dashboard themes.
  *
- * Each theme defines its own palette, code typography, and layout. SUIT is
+ * Each theme defines its own palette, code typography, and layout. Noto Sans is
  * deliberately fixed for product UI while density and corner radius continue
  * to shift with each theme's personality.
  *
@@ -15,15 +15,15 @@ import type { DashboardTheme, ThemeTypography, ThemeLayout } from "./types";
 // Shared typography / layout presets
 // ---------------------------------------------------------------------------
 
-/** Canonical dashboard UI stack. SUIT is bundled locally under SIL OFL 1.1. */
-export const SUIT_STACK =
-  '"SUIT", "Noto Sans KR", "Noto Sans JP", system-ui, -apple-system, "Segoe UI", sans-serif';
+/** Canonical dashboard UI stack. Noto Sans KR is bundled locally under SIL OFL 1.1. */
+export const NOTO_SANS_STACK =
+  '"Noto Sans KR", "Noto Sans", "Noto Sans JP", system-ui, -apple-system, "Segoe UI", sans-serif';
 const SYSTEM_MONO =
   'ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace';
 
 const DEFAULT_TYPOGRAPHY: ThemeTypography = {
-  fontSans: SUIT_STACK,
-  fontDisplay: SUIT_STACK,
+  fontSans: NOTO_SANS_STACK,
+  fontDisplay: NOTO_SANS_STACK,
   fontMono: SYSTEM_MONO,
   baseSize: "15px",
   lineHeight: "1.55",

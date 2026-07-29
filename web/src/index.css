@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 /* Nous component utilities and palette tokens remain in use. Their bundled
    display font faces are intentionally omitted because Hermes remaps every
-   UI typography token to the locally bundled SUIT family below. */
+   UI typography token to the locally bundled Noto Sans family below. */
 @import '@nous-research/ui/styles/globals.css';
 
 /* Scan the published design-system bundle so its utility classes survive
@@ -9,24 +9,16 @@
 @source '../node_modules/@nous-research/ui/dist';
 
 /* ------------------------------------------------------------------ */
-/* SUIT — the dashboard UI typeface.                                  */
-/* Original OpenType assets, distributed under SIL OFL 1.1.           */
-/* Medium (500) is the body/UI weight; Bold (700) is emphasis.         */
+/* Noto Sans KR — the dashboard UI typeface.                          */
+/* Official Google Fonts variable TTF, distributed under SIL OFL 1.1. */
 /* ------------------------------------------------------------------ */
 
 @font-face {
-  font-family: 'SUIT';
+  font-family: 'Noto Sans KR';
   font-style: normal;
-  font-weight: 500;
+  font-weight: 100 900;
   font-display: swap;
-  src: url('/fonts-suit/SUIT-Medium.otf') format('opentype');
-}
-@font-face {
-  font-family: 'SUIT';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('/fonts-suit/SUIT-Bold.otf') format('opentype');
+  src: url('/fonts-noto-sans/NotoSansKR-Variable.ttf') format('truetype-variations');
 }
 
 /* ------------------------------------------------------------------ */
@@ -78,11 +70,11 @@
   --background-base: #041c1c;
   --background-alpha: 1;
 
-  /* SUIT is independent of theme/user font overrides so every non-code UI
+  /* Noto Sans is independent of theme/user font overrides so every non-code UI
      surface remains consistent. Theme typography still owns code/terminal. */
-  --dashboard-font-ui: "SUIT", "Noto Sans KR", "Noto Sans JP", system-ui,
+  --dashboard-font-ui: "Noto Sans KR", "Noto Sans", "Noto Sans JP", system-ui,
     -apple-system, "Segoe UI", sans-serif;
-  --theme-font-sans: "SUIT", "Noto Sans KR", "Noto Sans JP", system-ui,
+  --theme-font-sans: "Noto Sans KR", "Noto Sans", "Noto Sans JP", system-ui,
     -apple-system, "Segoe UI", sans-serif;
   --theme-font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo,
     Consolas, monospace;
@@ -128,7 +120,7 @@ html {
 
 body {
   font-family: var(--dashboard-font-ui);
-  font-weight: 500;
+  font-weight: 400;
   min-height: 0;
   height: 100%;
   margin: 0;
@@ -155,7 +147,7 @@ h6 {
   font-weight: 700;
 }
 
-/* SUIT is the hard UI boundary. Explicit code/source/log/terminal surfaces
+/* Noto Sans is the hard UI boundary. Explicit code/source/log/terminal surfaces
    below are excluded and retain a true monospace stack. */
 body :not(code, code *, kbd, kbd *, pre, pre *, samp, samp *, .font-code, .font-code *, .xterm, .xterm *) {
   font-family: var(--dashboard-font-ui) !important;
@@ -197,6 +189,49 @@ samp *,
   height: 100%;
   max-height: 100%;
   overflow: hidden;
+}
+
+/* Page content was inheriting DS micro sizes as small as 10.3px at the
+   default 15px root. Raise only the reading surface; sidebar/navigation keeps
+   its established compact scale. Pixel values make this consistent across
+   built-in themes whose root base sizes differ. */
+main {
+  font-size: 16px;
+}
+
+main .text-\[0\.65rem\] {
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+main .text-\[0\.6875rem\] {
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+main .text-\[0\.7rem\] {
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+main .text-\[10px\] {
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+main .text-\[11px\] {
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+main .text-xs {
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+main .text-sm {
+  font-size: 15px;
+  line-height: 1.5;
 }
 
 @media (max-width: 768px) {
@@ -292,7 +327,7 @@ code { font-size: 0.875rem; }
   display: none;
 }
 
-/* Dense data readouts are still part of the UI and therefore use SUIT. */
+/* Dense data readouts are still part of the UI and therefore use Noto Sans. */
 .font-mono-ui {
   font-family: var(--dashboard-font-ui);
 }

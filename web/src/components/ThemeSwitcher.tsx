@@ -206,7 +206,7 @@ function ThemeSwitcherOptions({
   );
 }
 
-/** SUIT is the product-wide UI font. Show the locked choice truthfully rather
+/** Noto Sans is the product-wide UI font. Show the locked choice truthfully rather
  * than exposing legacy overrides that no longer affect Dashboard UI. */
 function FontSection() {
   const { t } = useI18n();
@@ -223,9 +223,9 @@ function FontSection() {
       <ListItem active aria-selected="true" className="gap-3" role="option">
         <span aria-hidden className="h-4 w-9 shrink-0" />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <Typography className="truncate text-xs tracking-normal">SUIT</Typography>
+          <Typography className="truncate text-xs tracking-normal">Noto Sans</Typography>
           <Typography className="truncate text-xs tracking-normal text-text-tertiary">
-            Dashboard UI · Medium 500 / Bold 700
+            Dashboard UI · Regular 400 / Bold 700
           </Typography>
         </div>
         <Check className="h-3 w-3 shrink-0 text-midground" />

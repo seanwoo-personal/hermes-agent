@@ -16667,7 +16667,7 @@ def mount_spa(application: FastAPI):
         if prefix:
             for asset_dir in (
                 "/fonts/",
-                "/fonts-suit/",
+                "/fonts-noto-sans/",
                 "/fonts-terminal/",
                 "/ds-assets/",
                 "/assets/",

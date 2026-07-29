@@ -1,11 +1,8 @@
-Copyright © 2022 Sun.
-Korean glyphs derived from Source Han Sans by Sandoll Communications,
-Soo-young Jang, and Joo-yeon Kang.
-Reserved Font Name: SUIT.
+Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
-https://openfontlicense.org
+https://scripts.sil.org/OFL
 
 
 -----------------------------------------------------------
