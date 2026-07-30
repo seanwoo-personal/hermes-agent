@@ -32,7 +32,7 @@ import { sanitizeThemeCustomCSS } from "./typography-lock";
 import {
   DEFAULT_TEXT_SIZE_PREFERENCES,
   applyTextSizePreferences,
-  readTextSizePreferences,
+  readBrowserTextSizePreferences,
   writeTextSizePreferences,
   type ContentTextSize,
   type SidebarTextSize,
@@ -461,7 +461,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [textSizePreferences, setTextSizePreferences] =
     useState<TextSizePreferences>(() => {
       if (typeof window === "undefined") return DEFAULT_TEXT_SIZE_PREFERENCES;
-      return readTextSizePreferences(window.localStorage);
+      return readBrowserTextSizePreferences(window);
     });
 
   // Resolve a theme name to a full DashboardTheme, falling back to default

@@ -8,6 +8,7 @@ import {
   applyTextSizePreferences,
   TEXT_SIZE_STORAGE_KEY,
   TEXT_SIZE_STORAGE_VERSION,
+  readBrowserTextSizePreferences,
   readTextSizePreferences,
   textSizeVars,
   writeTextSizePreferences,
@@ -57,6 +58,18 @@ describe("dashboard text-size preferences", () => {
       }),
     );
     expect(readTextSizePreferences(storage)).toEqual(DEFAULT_TEXT_SIZE_PREFERENCES);
+  });
+
+  it("falls back when the browser blocks access to the localStorage getter", () => {
+    const browser = Object.defineProperty({}, "localStorage", {
+      get() {
+        throw new DOMException("Storage access denied", "SecurityError");
+      },
+    }) as Pick<Window, "localStorage">;
+
+    expect(readBrowserTextSizePreferences(browser)).toEqual(
+      DEFAULT_TEXT_SIZE_PREFERENCES,
+    );
   });
 
   it("makes Small smaller at 15px while preserving all other readability floors", () => {

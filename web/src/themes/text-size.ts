@@ -82,6 +82,16 @@ const CSS_LENGTH_UNITS = new Set([
   "vw",
 ]);
 
+export function readBrowserTextSizePreferences(
+  browser: Pick<Window, "localStorage">,
+): TextSizePreferences {
+  try {
+    return readTextSizePreferences(browser.localStorage);
+  } catch {
+    return DEFAULT_TEXT_SIZE_PREFERENCES;
+  }
+}
+
 export function readTextSizePreferences(storage: Pick<Storage, "getItem">): TextSizePreferences {
   try {
     const raw = storage.getItem(TEXT_SIZE_STORAGE_KEY);
