@@ -29,6 +29,15 @@ import type {
   ThemeTypography,
 } from "./types";
 import { sanitizeThemeCustomCSS } from "./typography-lock";
+import {
+  DEFAULT_TEXT_SIZE_PREFERENCES,
+  applyTextSizePreferences,
+  readTextSizePreferences,
+  writeTextSizePreferences,
+  type ContentTextSize,
+  type SidebarTextSize,
+  type TextSizePreferences,
+} from "./text-size";
 import { api } from "@/lib/api";
 
 /** LocalStorage key — pre-applied before the React tree mounts to avoid
@@ -449,6 +458,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return valid;
   });
 
+  const [textSizePreferences, setTextSizePreferences] =
+    useState<TextSizePreferences>(() => {
+      if (typeof window === "undefined") return DEFAULT_TEXT_SIZE_PREFERENCES;
+      return readTextSizePreferences(window.localStorage);
+    });
+
   // Resolve a theme name to a full DashboardTheme, falling back to default
   // only when neither a built-in nor a user theme is found.
   const resolveTheme = useCallback(
@@ -462,14 +477,18 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     [userThemeDefs],
   );
 
-  // Apply the active theme (and re-assert the font override at its tail)
-  // whenever the theme, the resolver, OR the font override changes. Folding
-  // font into the same effect means clearing the override re-runs applyTheme,
-  // which restores the theme's own font; setting it re-asserts the override.
+  // Apply theme first, then user-controlled text sizing so the explicit
+  // appearance preference owns the final base size without mutating a theme.
   useEffect(() => {
     _ACTIVE_FONT_OVERRIDE = fontId;
-    applyTheme(resolveTheme(themeName));
-  }, [themeName, resolveTheme, fontId]);
+    const activeTheme = resolveTheme(themeName);
+    applyTheme(activeTheme);
+    applyTextSizePreferences(
+      document.documentElement,
+      activeTheme.typography.baseSize,
+      textSizePreferences,
+    );
+  }, [themeName, resolveTheme, fontId, textSizePreferences]);
 
   // Load server-side themes (built-ins + user YAMLs) once on mount.
   useEffect(() => {
@@ -568,6 +587,37 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     api.setFontPref(next).catch(() => {});
   }, []);
 
+  const updateTextSizePreferences = useCallback(
+    (update: Partial<TextSizePreferences>) => {
+      setTextSizePreferences((current) => {
+        const next = { ...current, ...update };
+        if (typeof window !== "undefined") {
+          try {
+            writeTextSizePreferences(window.localStorage, next);
+          } catch {
+            // Storage can be unavailable in private/restricted browser contexts;
+            // keep the in-memory preference functional for this tab.
+          }
+        }
+        return next;
+      });
+    },
+    [],
+  );
+
+  const setContentTextSize = useCallback(
+    (content: ContentTextSize) => updateTextSizePreferences({ content }),
+    [updateTextSizePreferences],
+  );
+  const setSidebarTextSize = useCallback(
+    (sidebar: SidebarTextSize) => updateTextSizePreferences({ sidebar }),
+    [updateTextSizePreferences],
+  );
+  const resetTextSizePreferences = useCallback(
+    () => updateTextSizePreferences(DEFAULT_TEXT_SIZE_PREFERENCES),
+    [updateTextSizePreferences],
+  );
+
   const value = useMemo<ThemeContextValue>(
     () => ({
       theme: resolveTheme(themeName),
@@ -577,8 +627,23 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       fontId,
       fontChoices: FONT_CHOICES,
       setFont,
+      textSizePreferences,
+      setContentTextSize,
+      setSidebarTextSize,
+      resetTextSizePreferences,
     }),
-    [themeName, availableThemes, setTheme, resolveTheme, fontId, setFont],
+    [
+      themeName,
+      availableThemes,
+      setTheme,
+      resolveTheme,
+      fontId,
+      setFont,
+      textSizePreferences,
+      setContentTextSize,
+      setSidebarTextSize,
+      resetTextSizePreferences,
+    ],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
@@ -600,6 +665,10 @@ const ThemeContext = createContext<ThemeContextValue>({
   fontId: THEME_DEFAULT_FONT_ID,
   fontChoices: FONT_CHOICES,
   setFont: () => {},
+  textSizePreferences: DEFAULT_TEXT_SIZE_PREFERENCES,
+  setContentTextSize: () => {},
+  setSidebarTextSize: () => {},
+  resetTextSizePreferences: () => {},
 });
 
 interface ThemeContextValue {
@@ -613,4 +682,9 @@ interface ThemeContextValue {
   fontChoices: FontChoice[];
   /** Set the font override (independent of theme). */
   setFont: (id: string) => void;
+  /** User-controlled reading and navigation text sizes. */
+  textSizePreferences: TextSizePreferences;
+  setContentTextSize: (size: ContentTextSize) => void;
+  setSidebarTextSize: (size: SidebarTextSize) => void;
+  resetTextSizePreferences: () => void;
 }

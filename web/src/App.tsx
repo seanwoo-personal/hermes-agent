@@ -1283,6 +1283,7 @@ function SidebarTooltip({ anchor, label, warmRef }: SidebarTooltipProps) {
       style={{
         top: rect.top + rect.height / 2,
         left: sidebarRight + 8,
+        fontSize: "var(--dashboard-sidebar-xs-size)",
         transform: "translateY(-50%)",
         opacity: isWarm ? 1 : undefined,
         animation: isWarm ? "none" : "sidebar-tooltip-in 120ms ease-out",

@@ -553,6 +553,16 @@ export const en: Translations = {
     fontSans: "Sans",
     fontSerif: "Serif",
     fontMono: "Mono",
+    textSizeTitle: "Text size",
+    textSizeHint: "Adjust content and navigation independently.",
+    contentTextSize: "Content",
+    sidebarTextSize: "Sidebar",
+    textSizeSmall: "Small",
+    textSizeDefault: "Default",
+    textSizeLarge: "Large",
+    textSizeExtraLarge: "Extra large",
+    textSizeCompact: "Compact",
+    resetTextSizes: "Reset text sizes",
   },
 
   achievements: {

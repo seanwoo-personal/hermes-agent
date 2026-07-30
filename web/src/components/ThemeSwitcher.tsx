@@ -10,6 +10,7 @@ import { BUILTIN_THEMES, useTheme } from "@/themes";
 import type { DashboardTheme, ThemeListEntry } from "@/themes";
 import { useI18n } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { TextSizeControls, type TextSizeControlLabels } from "./TextSizeControls";
 
 /**
  * Compact theme picker mounted next to the language switcher in the header.
@@ -74,7 +75,7 @@ export function ThemeSwitcher({ collapsed = false, dropUp = false }: ThemeSwitch
         title={`${t.theme?.switchTheme ?? "Switch theme"}: ${label}`}
         aria-label={t.theme?.switchTheme ?? "Switch theme"}
         aria-expanded={open}
-        aria-haspopup="listbox"
+        aria-haspopup="dialog"
       >
         <span className="inline-flex items-center gap-1.5">
           <Palette className="h-3.5 w-3.5" />
@@ -96,14 +97,17 @@ export function ThemeSwitcher({ collapsed = false, dropUp = false }: ThemeSwitch
           open={open}
           title={sheetTitle}
         >
-          <div aria-label={sheetTitle} role="listbox">
-            <ThemeSwitcherOptions
-              availableThemes={availableThemes}
-              close={close}
-              setTheme={setTheme}
-              themeName={themeName}
-            />
+          <div aria-label={sheetTitle} role="group">
+            <TextSizeSection />
             <FontSection />
+            <div aria-label={sheetTitle} role="listbox">
+              <ThemeSwitcherOptions
+                availableThemes={availableThemes}
+                close={close}
+                setTheme={setTheme}
+                themeName={themeName}
+              />
+            </div>
           </div>
         </BottomSheet>
       )}
@@ -120,7 +124,7 @@ export function ThemeSwitcher({ collapsed = false, dropUp = false }: ThemeSwitch
               "shadow-[0_12px_32px_-8px_rgba(0,0,0,0.6)]",
               dropUp ? "fixed z-[100]" : "absolute z-50 right-0 top-full mt-1",
             )}
-            role="listbox"
+            role="dialog"
             style={
               dropUp && rect
                 ? { bottom: window.innerHeight - rect.top + 4, left: rect.left }
@@ -135,13 +139,16 @@ export function ThemeSwitcher({ collapsed = false, dropUp = false }: ThemeSwitch
               </Typography>
             </div>
 
-            <ThemeSwitcherOptions
-              availableThemes={availableThemes}
-              close={close}
-              setTheme={setTheme}
-              themeName={themeName}
-            />
+            <TextSizeSection />
             <FontSection />
+            <div aria-label={sheetTitle} role="listbox">
+              <ThemeSwitcherOptions
+                availableThemes={availableThemes}
+                close={close}
+                setTheme={setTheme}
+                themeName={themeName}
+              />
+            </div>
           </div>
         );
         return dropUp ? createPortal(dropdown, document.body) : dropdown;
@@ -220,7 +227,7 @@ function FontSection() {
           </Typography>
         </span>
       </div>
-      <ListItem active aria-selected="true" className="gap-3" role="option">
+      <div className="relative flex w-full items-center gap-3 bg-midground/10 px-3 py-2 text-left font-courier text-sm text-midground">
         <span aria-hidden className="h-4 w-9 shrink-0" />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <Typography className="truncate text-xs tracking-normal">Noto Sans</Typography>
@@ -229,8 +236,47 @@ function FontSection() {
           </Typography>
         </div>
         <Check className="h-3 w-3 shrink-0 text-midground" />
-      </ListItem>
+      </div>
     </>
+  );
+}
+
+function TextSizeSection() {
+  const { t } = useI18n();
+  const {
+    resetTextSizePreferences,
+    setContentTextSize,
+    setSidebarTextSize,
+    textSizePreferences,
+  } = useTheme();
+  const labels: TextSizeControlLabels = {
+    title: t.theme?.textSizeTitle ?? "Text size",
+    hint:
+      t.theme?.textSizeHint ?? "Adjust content and navigation independently.",
+    content: t.theme?.contentTextSize ?? "Content",
+    sidebar: t.theme?.sidebarTextSize ?? "Sidebar",
+    reset: t.theme?.resetTextSizes ?? "Reset text sizes",
+    contentOptions: {
+      small: t.theme?.textSizeSmall ?? "Small",
+      default: t.theme?.textSizeDefault ?? "Default",
+      large: t.theme?.textSizeLarge ?? "Large",
+      "extra-large": t.theme?.textSizeExtraLarge ?? "Extra large",
+    },
+    sidebarOptions: {
+      compact: t.theme?.textSizeCompact ?? "Compact",
+      default: t.theme?.textSizeDefault ?? "Default",
+      large: t.theme?.textSizeLarge ?? "Large",
+    },
+  };
+
+  return (
+    <TextSizeControls
+      labels={labels}
+      onContentChange={setContentTextSize}
+      onReset={resetTextSizePreferences}
+      onSidebarChange={setSidebarTextSize}
+      preferences={textSizePreferences}
+    />
   );
 }
 

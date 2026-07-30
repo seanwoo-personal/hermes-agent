@@ -574,6 +574,17 @@ export interface Translations {
     fontSans?: string;
     fontSerif?: string;
     fontMono?: string;
+    /** Independent reading/navigation text-size controls. */
+    textSizeTitle?: string;
+    textSizeHint?: string;
+    contentTextSize?: string;
+    sidebarTextSize?: string;
+    textSizeSmall?: string;
+    textSizeDefault?: string;
+    textSizeLarge?: string;
+    textSizeExtraLarge?: string;
+    textSizeCompact?: string;
+    resetTextSizes?: string;
   };
 
   // ── Achievements plugin (plugins/hermes-achievements) ──

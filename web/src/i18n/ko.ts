@@ -491,6 +491,16 @@ export const ko: Translations = {
   theme: {
     title: "테마",
     switchTheme: "테마 전환",
+    textSizeTitle: "텍스트 크기",
+    textSizeHint: "본문과 사이드바 크기를 각각 조절합니다.",
+    contentTextSize: "본문",
+    sidebarTextSize: "사이드바",
+    textSizeSmall: "작게",
+    textSizeDefault: "기본",
+    textSizeLarge: "크게",
+    textSizeExtraLarge: "매우 크게",
+    textSizeCompact: "작게",
+    resetTextSizes: "텍스트 크기 초기화",
   },
 
   achievements: {

@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { textSizeVars, type ContentTextSize } from "./text-size";
 import { sanitizeThemeCustomCSS } from "./typography-lock";
 
 const source = readFileSync(resolve(import.meta.dirname, "../index.css"), "utf8");
@@ -50,8 +51,16 @@ const rawContentSizeCSS = [
   extractRule("main .text-\\[11px\\] {"),
 ].join("\n");
 
-function contentSizeCSS(rootSize: number): string {
+function contentSizeCSS(themeBaseSize: number, content: ContentTextSize = "default"): string {
+  const variables = textSizeVars(`${themeBaseSize}px`, {
+    content,
+    sidebar: "default",
+  });
+  const rootSize = Number.parseFloat(variables["--theme-base-size"]);
   return rawContentSizeCSS.replace(
+    /var\((--dashboard-content-[^)]+)\)/g,
+    (match, name: string) => variables[name] ?? match,
+  ).replace(
     /max\((\d*\.?\d+)px,\s*(\d*\.?\d+)rem\)/g,
     (_, pixels, rem) => `${Math.max(Number(pixels), Number(rem) * rootSize)}px`,
   );
@@ -156,5 +165,11 @@ describe("Noto Sans runtime typography boundary", () => {
     expect(getComputedStyle(document.getElementById("body-micro")!).fontSize).toBe("14.625px");
     expect(getComputedStyle(document.getElementById("body-xs")!).fontSize).toBe("15.75px");
     expect(getComputedStyle(document.getElementById("body-sm")!).fontSize).toBe("18px");
+
+    style.textContent = `${typographyCSS}\n${contentSizeCSS(15, "small")}\nhtml { font-size: 13.5px; }`;
+    expect(getComputedStyle(document.getElementById("body-default")!).fontSize).toBe("14.4px");
+    expect(getComputedStyle(document.getElementById("body-micro")!).fontSize).toBe("11.7px");
+    expect(getComputedStyle(document.getElementById("body-xs")!).fontSize).toBe("12.6px");
+    expect(getComputedStyle(document.getElementById("body-sm")!).fontSize).toBe("13.5px");
   });
 });

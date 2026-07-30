@@ -40,7 +40,7 @@ describe("Noto Sans dashboard typography", () => {
 
   it("maps the local Noto Sans KR variable face across UI weights", () => {
     expect(css).toMatch(
-      /font-family:\s*['\"]Noto Sans KR['\"][\s\S]*?font-weight:\s*100 900[\s\S]*?NotoSansKR-Variable\.ttf/,
+      /font-family:\s*['"]Noto Sans KR['"][\s\S]*?font-weight:\s*100 900[\s\S]*?NotoSansKR-Variable\.ttf/,
     );
   });
 
@@ -54,7 +54,7 @@ describe("Noto Sans dashboard typography", () => {
     }
 
     expect(css).toMatch(/--dashboard-font-ui:\s*"Noto Sans KR"/);
-    expect(css).not.toMatch(/font-family:\s*['\"]SUIT['\"]/);
+    expect(css).not.toMatch(/font-family:\s*['"]SUIT['"]/);
     expect(css).toMatch(/html[\s\S]*font-family:\s*var\(--dashboard-font-ui\)/);
     expect(css).toMatch(
       /button,[\s\S]*input,[\s\S]*select,[\s\S]*textarea[\s\S]*font:\s*inherit/,
@@ -67,20 +67,40 @@ describe("Noto Sans dashboard typography", () => {
   });
 
   it("raises small main-content text without scaling the sidebar", () => {
-    expect(css).toMatch(/main\s*\{[\s\S]*?font-size:\s*max\(16px,\s*1rem\)/);
-    expect(css).toMatch(/main \.text-xs\s*\{[\s\S]*?font-size:\s*max\(14px,\s*0\.875rem\)/);
-    expect(css).toMatch(/main \.text-sm\s*\{[\s\S]*?font-size:\s*max\(15px,\s*1rem\)/);
-    expect(css).toMatch(/main \.text-\\\[0\\\.65rem\\\][\s\S]*?font-size:\s*max\(13px,\s*0\.8125rem\)/);
-    expect(css).toMatch(/main \.text-\\\[0\\\.6875rem\\\]\s*\{[\s\S]*?font-size:\s*max\(13px,\s*0\.8125rem\)/);
-    expect(css).toMatch(/main \.text-\\\[0\\\.7rem\\\][\s\S]*?font-size:\s*max\(13px,\s*0\.8125rem\)/);
-    expect(css).toMatch(/main \.text-\\\[10px\\\][\s\S]*?font-size:\s*max\(13px,\s*0\.8125rem\)/);
-    expect(css).toMatch(/main \.text-\\\[11px\\\]\s*\{[\s\S]*?font-size:\s*max\(13px,\s*0\.8125rem\)/);
+    expect(css).toMatch(
+      /main\s*\{[\s\S]*?font-size:\s*max\(var\(--dashboard-content-main-min-size\),\s*1rem\)/,
+    );
+    expect(css).toMatch(
+      /main \.text-xs\s*\{[\s\S]*?font-size:\s*max\(var\(--dashboard-content-xs-min-size\),\s*0\.875rem\)/,
+    );
+    expect(css).toMatch(
+      /main \.text-sm\s*\{[\s\S]*?font-size:\s*max\(var\(--dashboard-content-sm-min-size\),\s*1rem\)/,
+    );
+    expect(css).toMatch(
+      /main \.text-\\\[0\\\.65rem\\\][\s\S]*?font-size:\s*max\(var\(--dashboard-content-micro-min-size\),\s*0\.8125rem\)/,
+    );
+    expect(css).toMatch(
+      /main \.text-\\\[0\\\.6875rem\\\]\s*\{[\s\S]*?font-size:\s*max\(var\(--dashboard-content-micro-min-size\),\s*0\.8125rem\)/,
+    );
+    expect(css).toMatch(
+      /main \.text-\\\[0\\\.7rem\\\][\s\S]*?font-size:\s*max\(var\(--dashboard-content-micro-min-size\),\s*0\.8125rem\)/,
+    );
+    expect(css).toMatch(
+      /main \.text-\\\[10px\\\][\s\S]*?font-size:\s*max\(var\(--dashboard-content-micro-min-size\),\s*0\.8125rem\)/,
+    );
+    expect(css).toMatch(
+      /main \.text-\\\[11px\\\]\s*\{[\s\S]*?font-size:\s*max\(var\(--dashboard-content-micro-min-size\),\s*0\.8125rem\)/,
+    );
     expect(css).not.toMatch(/(?:aside|\[aria-label=["']Navigation)[\s\S]{0,120}font-size:\s*16px/);
   });
 
   it("keeps readability floors responsive in the large theme", () => {
-    expect(css).toMatch(/main\s*\{[\s\S]*?font-size:\s*max\(16px,\s*1rem\)/);
-    expect(css).toMatch(/main \.text-sm\s*\{[\s\S]*?font-size:\s*max\(15px,\s*1rem\)/);
+    expect(css).toMatch(
+      /main\s*\{[\s\S]*?font-size:\s*max\(var\(--dashboard-content-main-min-size\),\s*1rem\)/,
+    );
+    expect(css).toMatch(
+      /main \.text-sm\s*\{[\s\S]*?font-size:\s*max\(var\(--dashboard-content-sm-min-size\),\s*1rem\)/,
+    );
 
     const kanban = pluginStyles.find(({ path }) => path.includes("kanban"))!.css;
     const achievements = pluginStyles.find(({ path }) => path.includes("achievements"))!.css;
@@ -113,6 +133,18 @@ describe("Noto Sans dashboard typography", () => {
         expect(defaultPixels, `${plugin.path}: ${match[0]}`).toBeGreaterThanOrEqual(13);
       }
     }
+  });
+
+  it("presents the locked font as selected styling without orphan option semantics", () => {
+    const fontSection = themeSwitcher.match(
+      /function FontSection\(\)[\s\S]*?(?=\nfunction TextSizeSection\()/,
+    )?.[0];
+
+    expect(fontSection).toContain("bg-midground/10");
+    expect(fontSection).not.toContain("<ListItem");
+    expect(fontSection).not.toContain("<button");
+    expect(fontSection).not.toContain('role="option"');
+    expect(fontSection).not.toContain("aria-selected");
   });
 
   it("keeps semantic code, editable source, logs, and terminal content monospace", () => {
