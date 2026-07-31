@@ -319,10 +319,10 @@ export const api = {
    * Identity probe for the dashboard auth gate (Phase 7).
    *
    * Returns the verified Session as JSON when gated mode is active and a
-   * valid cookie is attached. Loopback mode is unaffected — the endpoint
-   * still exists but is never useful there (no Session, no cookie). The
-   * AuthWidget component swallows 401s from this call: if the gate isn't
-   * engaged, /api/auth/me returns 401 and the widget renders nothing.
+   * valid cookie is attached. AuthWidget calls this only after the public
+   * /api/status contract reports ``auth_required=true``. Loopback mode keeps
+   * the endpoint protected (no Session, no cookie), but the SPA does not make
+   * a request that would predictably return 401.
    *
    * ``allowUnauthorized`` is load-bearing: in loopback mode this endpoint
    * 401s by design, and fetchJSON's default loopback behaviour treats a

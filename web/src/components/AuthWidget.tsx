@@ -2,8 +2,9 @@
  * AuthWidget — sidebar "Logged in as …" affordance for the dashboard
  * OAuth gate (Phase 7 of .hermes/plans/2026-05-21-dashboard-oauth-auth.md).
  *
- * Renders nothing in loopback / --insecure mode. In gated mode, fetches
- * /api/auth/me on mount and surfaces:
+ * Renders nothing in loopback / --insecure mode. The app shell discovers
+ * that state from the public /api/status contract, so only gated mode fetches
+ * /api/auth/me and surfaces:
  *
  *   - the user_id (truncated to 14 chars + ellipsis) since the Nous Portal
  *     contract V1 doesn't emit email/display_name claims (Contract Anchor
@@ -30,6 +31,7 @@ import { LogOut } from "lucide-react";
 
 interface AuthWidgetProps {
   className?: string;
+  authRequired: boolean;
 }
 
 /** Truncate ``user_id`` to fit a small UI without revealing the full
@@ -40,12 +42,13 @@ function truncateUserId(id: string): string {
   return `${id.slice(0, 14)}…`;
 }
 
-export function AuthWidget({ className }: AuthWidgetProps) {
+export function AuthWidget({ className, authRequired }: AuthWidgetProps) {
   const [me, setMe] = useState<AuthMeResponse | null>(null);
   const [hidden, setHidden] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!authRequired) return;
     let cancelled = false;
     api
       .getAuthMe()
@@ -70,8 +73,9 @@ export function AuthWidget({ className }: AuthWidgetProps) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [authRequired]);
 
+  if (!authRequired) return null;
   if (hidden) return null;
 
   if (error) {

@@ -710,7 +710,7 @@ export default function App() {
                 isDesktopCollapsed && "lg:hidden",
               )}
             >
-              <AuthWidget />
+              <AuthWidget authRequired={sidebarStatus?.auth_required === true} />
               <SidebarFooter status={sidebarStatus} />
             </div>
           </aside>
