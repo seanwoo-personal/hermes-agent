@@ -232,6 +232,47 @@
     } catch (_e) { /* ignore quota / private mode */ }
   }
 
+  // Deep-link support: another dashboard page (e.g. the Profiles list "agent
+  // work" badge) can navigate to ``/kanban?board=<slug>&task=<id>`` to open a
+  // specific task on a specific board. We read these once at mount, apply
+  // them (switch board + open the task drawer), then strip them from the URL
+  // so later in-app board switches aren't fighting a sticky query param.
+  function readDeepLinkParams() {
+    try {
+      const p = new URLSearchParams(window.location.search);
+      const board = (p.get("board") || "").trim() || null;
+      const task = (p.get("task") || "").trim() || null;
+      return { board: board, task: task };
+    } catch (_e) { return { board: null, task: null }; }
+  }
+
+  function clearDeepLinkParams() {
+    try {
+      const url = new URL(window.location.href);
+      let changed = false;
+      ["board", "task"].forEach(function (k) {
+        if (url.searchParams.has(k)) { url.searchParams.delete(k); changed = true; }
+      });
+      if (changed) {
+        window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+      }
+    } catch (_e) { /* ignore */ }
+  }
+
+  // When the currently-selected board is no longer in the board list (deleted
+  // in the CLI, or an invalid/mismatched deep-link slug), fall back to
+  // "default" — but drop any selected task at the SAME time. Keeping the task
+  // id while switching boards would open a same-id task on the WRONG board, so
+  // board + task stay atomic.
+  function deepLinkBoardFallback(board, boards, selectedTaskId) {
+    const known = board === "default"
+      || (Array.isArray(boards) && boards.some(function (b) { return b && b.slug === board; }));
+    if (board && !known) {
+      return { board: "default", task: null, changed: true };
+    }
+    return { board: board, task: selectedTaskId, changed: false };
+  }
+
   function withBoard(url, board) {
     // Always append ?board=<slug> when we have one picked — including
     // "default". Omitting the param would fall through to the backend's
@@ -506,7 +547,13 @@
 
   function KanbanPage() {
     const { t } = useI18n();
-    const [board, setBoard] = useState(() => readSelectedBoard() || null);
+    // Read any deep-link once up front so the *initial* board load already
+    // targets the linked board (no wrong-board flash) and the linked task's
+    // drawer opens immediately on mount.
+    const deepLinkRef = useRef(readDeepLinkParams());
+    const [board, setBoard] = useState(
+      () => deepLinkRef.current.board || readSelectedBoard() || null,
+    );
     const [boardList, setBoardList] = useState([]);      // [{slug, name, counts, ...}]
     const [showNewBoard, setShowNewBoard] = useState(false);
     const [showBoardSettings, setShowBoardSettings] = useState(false);
@@ -531,7 +578,9 @@
     const [laneByProfile, setLaneByProfile] = useState(true);
     const [configApplied, setConfigApplied] = useState(false);
 
-    const [selectedTaskId, setSelectedTaskId] = useState(null);
+    const [selectedTaskId, setSelectedTaskId] = useState(
+      () => deepLinkRef.current.task || null,
+    );
     const [selectedIds, setSelectedIds] = useState(() => new Set());
     const [lastSelectedId, setLastSelectedId] = useState(null);
     const [failedIds, setFailedIds] = useState(() => new Set());
@@ -565,6 +614,17 @@
         .catch(function () { setConfig({ render_markdown: true }); });
     }, []);  // eslint-disable-line react-hooks/exhaustive-deps
 
+    // --- apply + consume a task deep-link once at mount --------------------
+    useEffect(function () {
+      const dl = deepLinkRef.current;
+      // Persist the linked board as the dashboard's pin so the board list's
+      // stale-slug reset doesn't bounce us back to default mid-load.
+      if (dl.board) writeSelectedBoard(dl.board);
+      // Strip ?board/?task from the URL now that the initial state captured
+      // them, so a later in-app board switch isn't overridden on refresh.
+      if (dl.board || dl.task) clearDeepLinkParams();
+    }, []);  // eslint-disable-line react-hooks/exhaustive-deps
+
     // --- fetch full board ---------------------------------------------------
     const loadBoard = useCallback(() => {
       const qs = new URLSearchParams();
@@ -595,11 +655,15 @@
             return;
           }
           // If the stored slug isn't in the list any longer (board was
-          // deleted in the CLI while dashboard was open), fall back to
-          // default so the UI doesn't hang on a 404.
-          if (board && board !== "default" && !boards.find(function (b) { return b.slug === board; })) {
-            setBoard("default");
-            writeSelectedBoard("default");
+          // deleted in the CLI while dashboard was open, or an invalid/
+          // mismatched deep-link slug), fall back to default so the UI doesn't
+          // hang on a 404. Clear the selected task atomically so a same-id
+          // task can't open on the wrong (default) board.
+          const fb = deepLinkBoardFallback(board, boards, selectedTaskId);
+          if (fb.changed) {
+            setBoard(fb.board);
+            writeSelectedBoard(fb.board);
+            setSelectedTaskId(fb.task);
           }
         })
         .catch(function () { /* non-fatal */ });

@@ -418,6 +418,13 @@ export interface Translations {
     actions?: string;
     manageSkills?: string;
     activeSetHint?: string;
+    // Agent work status (independent of the gateway process probe).
+    workGroup?: string;
+    workWorking?: string;
+    workReady?: string;
+    workBlocked?: string;
+    workIdle?: string;
+    workOpenTask?: string;
   };
 
   // ── Skills page ──

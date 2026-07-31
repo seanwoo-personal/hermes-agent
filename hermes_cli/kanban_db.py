@@ -785,6 +785,170 @@ def list_boards(*, include_archived: bool = True) -> list[dict]:
     return entries
 
 
+# ---------------------------------------------------------------------------
+# Profile ⇄ work-status correlation (read model for the dashboard)
+# ---------------------------------------------------------------------------
+
+# Highest-precedence status a profile can be in, most-important first. The
+# dashboard shows exactly one badge per profile, so ``profiles_work_status``
+# collapses a profile's cards to the winning kind in this order.
+_WORK_STATUS_PRECEDENCE = ("working", "ready", "blocked")
+
+# A run is "Working" only when the task is genuinely ``running`` AND its
+# denormalised active run is still alive AND task/run agree with each other:
+#
+#   * ``t.status='running'`` and ``r.status='running'``, run not ended;
+#   * the run belongs to a profile;
+#   * BOTH the run's and the task's ``claim_expires`` are set and unexpired —
+#     ``heartbeat_claim`` refreshes both together, so requiring both rejects a
+#     crashed/stale worker (task still parked in ``running`` pre-reclaim, or a
+#     run row left fresh while the task's own claim already lapsed);
+#   * ``r.task_id = t.id`` — belt-and-suspenders against a stale
+#     ``current_run_id`` denormalisation pointing at another task's run, which
+#     would otherwise attribute a foreign task id/title to this profile.
+_WORKING_SQL = """
+    SELECT t.id        AS task_id,
+           t.title     AS title,
+           t.priority  AS priority,
+           r.profile   AS profile,
+           r.started_at AS started_at
+      FROM tasks t
+      JOIN task_runs r ON r.id = t.current_run_id AND r.task_id = t.id
+     WHERE t.status = 'running'
+       AND r.ended_at IS NULL
+       AND r.status = 'running'
+       AND r.profile IS NOT NULL
+       AND r.profile != ''
+       AND r.claim_expires IS NOT NULL
+       AND r.claim_expires >= ?
+       AND t.claim_expires IS NOT NULL
+       AND t.claim_expires >= ?
+"""
+
+# Executable, waiting-for-a-slot work, routed to a profile via ``assignee``.
+# ``ready`` is the promoted/dependency-cleared state (``todo`` still waits on
+# parents, so it is deliberately excluded from "Ready").
+_READY_SQL = """
+    SELECT assignee AS profile, COUNT(*) AS n
+      FROM tasks
+     WHERE status = 'ready' AND assignee IS NOT NULL AND assignee != ''
+     GROUP BY assignee
+"""
+
+_BLOCKED_SQL = """
+    SELECT assignee AS profile, COUNT(*) AS n
+      FROM tasks
+     WHERE status = 'blocked' AND assignee IS NOT NULL AND assignee != ''
+     GROUP BY assignee
+"""
+
+
+def profiles_work_status(now: Optional[int] = None) -> dict:
+    """Correlate profiles with live Kanban work across every board.
+
+    Returns ``{"checked_at": <epoch>, "profiles": {name: entry}}`` where each
+    ``entry`` is::
+
+        {"status": "working"|"ready"|"blocked",
+         "task": {"board", "id", "title"} | None,   # only for "working"
+         "counts": {"working": int, "ready": int, "blocked": int}}
+
+    Only profiles with *some* work appear — a missing name means idle. The
+    read is board-aware (aggregates across ``list_boards``), read-only (plain
+    SELECTs; never creates or migrates a DB), and defensively per-board
+    guarded so a single corrupt/legacy board can't sink the whole response.
+
+    Precedence per profile is deterministic: ``working`` > ``ready`` >
+    ``blocked``. When a profile is working on multiple cards/boards the shown
+    task is the highest-priority one, tie-broken by most-recent claim, then
+    board slug, then task id — stable across refreshes.
+    """
+    now = int(time.time()) if now is None else int(now)
+
+    # profile -> list[(priority, started_at, board, task_id, title)]
+    working_cands: dict[str, list[tuple]] = {}
+    working_counts: dict[str, int] = {}
+    ready_counts: dict[str, int] = {}
+    blocked_counts: dict[str, int] = {}
+
+    try:
+        boards = list_boards(include_archived=False)
+    except Exception:
+        _log.debug("profiles_work_status: list_boards failed", exc_info=True)
+        boards = [{"slug": DEFAULT_BOARD}]
+
+    for meta in boards:
+        slug = (meta.get("slug") or DEFAULT_BOARD) if isinstance(meta, dict) else DEFAULT_BOARD
+        try:
+            path = kanban_db_path(slug)
+        except Exception:
+            continue
+        # Only read boards that already have a DB on disk — never materialise
+        # one just to answer a dashboard poll.
+        if not path.exists():
+            continue
+        conn: Optional[sqlite3.Connection] = None
+        try:
+            conn = _sqlite_connect(path)
+            conn.row_factory = sqlite3.Row
+            for row in conn.execute(_WORKING_SQL, (now, now)):
+                prof = row["profile"]
+                working_cands.setdefault(prof, []).append(
+                    (
+                        int(row["priority"] or 0),
+                        int(row["started_at"] or 0),
+                        slug,
+                        row["task_id"],
+                        row["title"] or "",
+                    )
+                )
+                working_counts[prof] = working_counts.get(prof, 0) + 1
+            for row in conn.execute(_READY_SQL):
+                ready_counts[row["profile"]] = (
+                    ready_counts.get(row["profile"], 0) + int(row["n"])
+                )
+            for row in conn.execute(_BLOCKED_SQL):
+                blocked_counts[row["profile"]] = (
+                    blocked_counts.get(row["profile"], 0) + int(row["n"])
+                )
+        except Exception:
+            # Corrupt board, pre-migration schema (missing column), locked
+            # DB, etc. Skip it; other boards still contribute honestly.
+            _log.debug(
+                "profiles_work_status: skipping board %r", slug, exc_info=True
+            )
+        finally:
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+
+    profiles: dict[str, dict] = {}
+    names = set(working_cands) | set(ready_counts) | set(blocked_counts)
+    for name in names:
+        counts = {
+            "working": working_counts.get(name, 0),
+            "ready": ready_counts.get(name, 0),
+            "blocked": blocked_counts.get(name, 0),
+        }
+        cands = working_cands.get(name)
+        if cands:
+            # priority DESC, started_at DESC, board ASC, task_id ASC.
+            best = min(cands, key=lambda c: (-c[0], -c[1], c[2], c[3]))
+            profiles[name] = {
+                "status": "working",
+                "task": {"board": best[2], "id": best[3], "title": best[4]},
+                "counts": counts,
+            }
+        elif counts["ready"] > 0:
+            profiles[name] = {"status": "ready", "task": None, "counts": counts}
+        elif counts["blocked"] > 0:
+            profiles[name] = {"status": "blocked", "task": None, "counts": counts}
+
+    return {"checked_at": now, "profiles": profiles}
+
+
 def remove_board(slug: str, *, archive: bool = True) -> dict:
     """Remove or archive a board.
 

@@ -1,4 +1,12 @@
 import { buildHermesWebSocketUrl } from "@hermes/shared";
+import type { ProfilesWorkStatusResponse } from "@/lib/profile-work-status";
+
+export type {
+  ProfilesWorkStatusResponse,
+  WorkStatusEntry,
+  WorkStatusTask,
+  WorkStatusKind,
+} from "@/lib/profile-work-status";
 
 // The dashboard can be served either at the root of its host (e.g.
 // https://kanban.tilos.com/) or under a URL prefix when reverse-proxied
@@ -609,6 +617,10 @@ export const api = {
     fetchJSON<{ profiles: ProfileInfo[] }>("/api/profiles"),
   getActiveProfile: () =>
     fetchJSON<ActiveProfileInfo>("/api/profiles/active"),
+  // Agent work status (working/ready/blocked) per profile, from live Kanban
+  // task/run lifecycle — independent of the gateway process probe above.
+  getProfilesWorkStatus: () =>
+    fetchJSON<ProfilesWorkStatusResponse>("/api/profiles/work-status"),
   setActiveProfile: (name: string) =>
     fetchJSON<{ ok: boolean; active: string }>("/api/profiles/active", {
       method: "POST",

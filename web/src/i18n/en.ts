@@ -361,6 +361,12 @@ export const en: Translations = {
     modelSaved: "Model updated",
     modelSelect: "Select a model",
     actions: "Actions",
+    workGroup: "Agent",
+    workWorking: "Working",
+    workReady: "Ready",
+    workBlocked: "Blocked",
+    workIdle: "Idle",
+    workOpenTask: "Open task {id}: {title} on the {board} board",
   },
 
   pluginsPage: {

@@ -13538,6 +13538,30 @@ async def set_active_profile_endpoint(body: ProfileActiveUpdate):
     return {"ok": True, "active": profiles_mod.normalize_profile_name(body.name)}
 
 
+@app.get("/api/profiles/work-status")
+async def get_profiles_work_status_endpoint():
+    """Per-profile *agent work* status derived from live Kanban task/run data.
+
+    This is deliberately independent of the gateway process probe: a profile
+    can be Working while its gateway is stopped, or gateway-Running while its
+    agent work is Idle. The read is board-aware and best-effort — if the
+    kanban board is absent, uninitialised, or errors, we return an empty map
+    rather than failing the whole Profiles page. Never asserts Working without
+    a real, non-stale run that actually claimed the task.
+
+    Declared as a static route *before* ``/api/profiles/{name}/...`` so the
+    ``work-status`` segment is matched literally and never captured as a
+    profile name.
+    """
+    from hermes_cli import kanban_db
+    try:
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(None, kanban_db.profiles_work_status)
+    except Exception:
+        _log.exception("GET /api/profiles/work-status failed")
+        return {"checked_at": int(time.time()), "profiles": {}}
+
+
 @app.get("/api/profiles/{name}/setup-command")
 async def get_profile_setup_command(name: str):
     return {"command": _profile_setup_command(name)}

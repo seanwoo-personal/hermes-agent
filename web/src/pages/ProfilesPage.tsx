@@ -25,7 +25,9 @@ import {
 import spinners from "unicode-animations";
 import { H2 } from "@nous-research/ui/ui/components/typography/h2";
 import { api } from "@/lib/api";
-import type { ActiveProfileInfo, ProfileInfo } from "@/lib/api";
+import type { ActiveProfileInfo, ProfileInfo, WorkStatusEntry } from "@/lib/api";
+import { ProfileWorkStatus } from "@/components/ProfileWorkStatus";
+import { resolveWorkStatusUpdate } from "@/lib/profile-work-status";
 import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
 import { useToast } from "@nous-research/ui/hooks/use-toast";
 import { useConfirmDelete } from "@nous-research/ui/hooks/use-confirm-delete";
@@ -256,6 +258,14 @@ export default function ProfilesPage() {
   const navigate = useNavigate();
   const [profiles, setProfiles] = useState<ProfileInfo[]>([]);
   const [activeInfo, setActiveInfo] = useState<ActiveProfileInfo | null>(null);
+  // Agent work status keyed by profile name; a missing key means Idle. Kept
+  // separate from `profiles` so its short poll never re-fetches the (heavier)
+  // profile list, and so a work-status hiccup can't blank the page.
+  const [workStatus, setWorkStatus] = useState<Record<string, WorkStatusEntry>>(
+    {},
+  );
+  // Monotonic dispatch counter backing loadWorkStatus's latest-request-wins.
+  const workStatusSeq = useRef(0);
   const [loading, setLoading] = useState(true);
   const { toast, showToast } = useToast();
   const { t } = useI18n();
@@ -308,8 +318,29 @@ export default function ProfilesPage() {
       activeSetHint:
         p.activeSetHint ??
         "Dashboard switched to manage {name}. New CLI/gateway runs will use this profile too.",
+      workGroup: p.workGroup ?? "Agent",
+      workWorking: p.workWorking ?? "Working",
+      workReady: p.workReady ?? "Ready",
+      workBlocked: p.workBlocked ?? "Blocked",
+      workIdle: p.workIdle ?? "Idle",
+      workOpenTask:
+        p.workOpenTask ?? "Open task {id}: {title} on the {board} board",
     };
   }, [t.profiles]);
+
+  // Labels handed to <ProfileWorkStatus>. Memoised so the presentational
+  // component isn't handed a fresh object every render.
+  const workLabels = useMemo(
+    () => ({
+      group: L.workGroup,
+      working: L.workWorking,
+      ready: L.workReady,
+      blocked: L.workBlocked,
+      idle: L.workIdle,
+      openTask: L.workOpenTask,
+    }),
+    [L],
+  );
 
   // Create modal
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -405,6 +436,61 @@ export default function ProfilesPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Poll agent work status independently of the profile list so realtime
+  // lifecycle transitions (a run completing, a task being claimed/blocked)
+  // are reflected — and stale Working/task links removed — without a full
+  // reload. Deliberately light: a single small read, paused while the tab is
+  // hidden so a backgrounded dashboard isn't hammering the board DB.
+  const loadWorkStatus = useCallback(() => {
+    // Latest-request-wins: poll and the visibility refresh can overlap, so a
+    // slow earlier response must never restore stale Working over a newer one.
+    const seq = (workStatusSeq.current += 1);
+    return api
+      .getProfilesWorkStatus()
+      .then((res) => {
+        const { apply, profiles } = resolveWorkStatusUpdate(
+          seq,
+          workStatusSeq.current,
+          { ok: true, profiles: res.profiles ?? {} },
+        );
+        if (apply) setWorkStatus(profiles);
+      })
+      .catch(() => {
+        // A failed *latest* request clears to Idle — never keep a stale
+        // Working badge or a now-broken task deep link around.
+        const { apply, profiles } = resolveWorkStatusUpdate(
+          seq,
+          workStatusSeq.current,
+          { ok: false },
+        );
+        if (apply) setWorkStatus(profiles);
+      });
+  }, []);
+
+  useEffect(() => {
+    loadWorkStatus();
+    let timer: number | undefined;
+    const tick = () => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      loadWorkStatus();
+    };
+    if (typeof window !== "undefined") {
+      timer = window.setInterval(tick, 5000);
+    }
+    const onVisible = () => {
+      if (typeof document !== "undefined" && !document.hidden) loadWorkStatus();
+    };
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", onVisible);
+    }
+    return () => {
+      if (timer !== undefined) window.clearInterval(timer);
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onVisible);
+      }
+    };
+  }, [loadWorkStatus]);
 
   // Lazily load the model picker the first time the create modal opens.
   useEffect(() => {
@@ -1162,27 +1248,42 @@ export default function ProfilesPage() {
                         />
                       </div>
 
-                      <div className="flex items-center gap-1.5 text-xs">
-                        <span
-                          className={cn(
-                            "h-1.5 w-1.5 rounded-full",
-                            p.gateway_running
-                              ? "bg-success"
-                              : "bg-muted-foreground/40",
-                          )}
-                        />
+                      {/* Two independent signals on one row: the Gateway
+                          process probe (left, round dot) and the agent work
+                          status (right, distinct square dot + own colour),
+                          separated by a divider so neither reads as the
+                          other. */}
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <span
+                            className={cn(
+                              "h-1.5 w-1.5 shrink-0 rounded-full",
+                              p.gateway_running
+                                ? "bg-success"
+                                : "bg-muted-foreground/40",
+                            )}
+                          />
 
-                        <span
-                          className={cn(
-                            p.gateway_running
-                              ? "text-success"
-                              : "text-muted-foreground",
-                          )}
-                        >
-                          {p.gateway_running
-                            ? L.gatewayRunning
-                            : L.gatewayStopped}
-                        </span>
+                          <span
+                            className={cn(
+                              p.gateway_running
+                                ? "text-success"
+                                : "text-muted-foreground",
+                            )}
+                          >
+                            {p.gateway_running
+                              ? L.gatewayRunning
+                              : L.gatewayStopped}
+                          </span>
+                        </div>
+
+                        <div className="min-w-0 border-l border-border/60 pl-3">
+                          <ProfileWorkStatus
+                            status={workStatus[p.name]?.status ?? "idle"}
+                            task={workStatus[p.name]?.task ?? null}
+                            labels={workLabels}
+                          />
+                        </div>
                       </div>
 
                       <div className="flex items-start gap-2 text-xs">
