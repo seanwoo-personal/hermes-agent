@@ -248,4 +248,65 @@ describe("kanban deep-link board fallback (real component)", () => {
       root.unmount();
     });
   });
+
+  it("opens a blocked linked task without waiting for the full board payload", async () => {
+    window.history.replaceState(
+      {},
+      "",
+      "/kanban?board=agent-system&task=t_blocked",
+    );
+    window.localStorage.clear();
+    fetchCalls = [];
+
+    // A large live board can take long enough to load that an eager early-return
+    // hides the linked task drawer. Keep /board pending to prove the direct task
+    // request and its user-visible fields do not depend on the grid payload.
+    fetchImpl = (url: string): Promise<unknown> => {
+      if (url.includes("/config")) {
+        return Promise.resolve({ render_markdown: true });
+      }
+      if (url.includes("/boards")) {
+        return Promise.resolve({
+          boards: [{ slug: "default" }, { slug: "agent-system" }],
+          current: "default",
+        });
+      }
+      if (url.includes("/board")) {
+        return new Promise(() => {});
+      }
+      if (url.includes("/home-channels")) {
+        return Promise.resolve({ home_channels: [] });
+      }
+      if (/\/tasks\//.test(url)) {
+        const detail = taskDetail(url) as { task: { status: string } };
+        detail.task.status = "blocked";
+        return Promise.resolve(detail);
+      }
+      return Promise.resolve({});
+    };
+
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    await act(async () => {
+      root.render(React.createElement(KanbanPage));
+    });
+    for (let i = 0; i < 3; i++) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      });
+    }
+
+    expect(fetchCalls).toContain(
+      "/api/plugins/kanban/tasks/t_blocked?board=agent-system",
+    );
+    expect(container.textContent).toContain("t_blocked");
+    expect(container.textContent).toContain("Task t_blocked");
+    expect(container.textContent).toContain("blocked");
+    expect(container.textContent).toContain("worker");
+
+    await act(async () => {
+      root.unmount();
+    });
+  });
 });
