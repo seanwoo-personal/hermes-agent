@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 const css = readFileSync(
@@ -11,6 +12,7 @@ function rule(selector: string): string {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const match = css.match(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`));
   expect(match, `missing CSS rule ${selector}`).not.toBeNull();
+
   return match?.[1] ?? "";
 }
 
