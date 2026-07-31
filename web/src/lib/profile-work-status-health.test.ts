@@ -103,12 +103,30 @@ describe("deriveProfileWorkDisplay", () => {
     });
   });
 
-  it("still trusts a live Working+task even under an untrustworthy read", () => {
-    // A confirmed live claim we actually observed is real data; keep the link.
+  it("clears even a last-seen Working+task link under an untrustworthy read", () => {
+    // Card contract (AC8): on ANY latest read failure — partial OR total —
+    // every profile, INCLUDING one we last observed Working, must drop to
+    // unknown with NO task link, so a now-unverifiable Working badge/link can't
+    // linger. A confirmed-live claim is only trustworthy inside a healthy read.
     const badView: WorkStatusView = { ok: false, profiles };
     expect(deriveProfileWorkDisplay(badView, "alpha")).toEqual({
-      status: "working",
-      task: workingEntry.task,
+      status: "unknown",
+      task: null,
+    });
+  });
+
+  it("partial health with a Working entry renders unknown/non-link end-to-end", () => {
+    // Drive it through the reducer the poller uses: a backend `partial` read
+    // that still carries a Working entry must NOT surface as a link.
+    const view = resolveWorkStatusUpdate(1, 1, {
+      ok: true,
+      health: "partial",
+      profiles,
+    }).view;
+    expect(view.ok).toBe(false);
+    expect(deriveProfileWorkDisplay(view, "alpha")).toEqual({
+      status: "unknown",
+      task: null,
     });
   });
 

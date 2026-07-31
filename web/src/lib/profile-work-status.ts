@@ -110,24 +110,26 @@ export function resolveWorkStatusUpdate(
  * reconciled view. This is the line between a *genuine idle* and an *unknown*
  * (unavailable) state:
  *
- *  - A profile we observed as live Working (with a task) always shows Working
- *    with its deep link — a confirmed claim is real even inside a partial read.
- *  - When the read is trustworthy (`view.ok`), a profile's entry renders
- *    verbatim, and *no entry* means genuinely idle.
- *  - When the read is NOT trustworthy, any profile we can't positively confirm
- *    as Working renders "unknown" — never a false idle, and any prior task link
- *    is dropped.
+ *  - When the latest read is NOT trustworthy (`!view.ok` — a network failure or
+ *    a backend `partial`/`error` read), EVERY profile renders "unknown" with no
+ *    task link, INCLUDING one we last observed Working. On a partial/failed read
+ *    we can no longer verify that claim, so a stale Working badge or now-broken
+ *    deep link must be dropped immediately (AC8 card contract). This check comes
+ *    first so an observed Working entry can never keep its link under `!ok`.
+ *  - When the read IS trustworthy, a live Working entry (with a task) shows
+ *    Working + its deep link, other entries render verbatim, and *no entry*
+ *    means genuinely idle.
  */
 export function deriveProfileWorkDisplay(
   view: WorkStatusView,
   name: string,
 ): { status: WorkStatusKind; task: WorkStatusTask | null } {
+  if (!view.ok) {
+    return { status: "unknown", task: null };
+  }
   const entry = view.profiles[name];
   if (entry?.status === "working" && entry.task) {
     return { status: "working", task: entry.task };
-  }
-  if (!view.ok) {
-    return { status: "unknown", task: null };
   }
   if (!entry) {
     return { status: "idle", task: null };
