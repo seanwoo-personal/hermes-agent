@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "task_id": "t_094c900a",
+  "snapshot_provenance": {
+    "before_source_created_label": "prechange-20260731T193437+0900",
+    "before_source_task_workspace": "t_8e5a98ac",
+    "after_source": "live sq2_builder profile at remediation start",
+    "note_ko": "추정이나 재작성 없이 실제 보존 백업과 live bytes를 그대로 복사했습니다."
+  },
+  "entries": [
+    {
+      "live_absolute_path": "/Users/sean/.hermes/profiles/sq2_builder/SOUL.md",
+      "before_source_absolute_path": "/Users/sean/.hermes/kanban/boards/agent-system/workspaces/t_8e5a98ac/backups/prechange-20260731T193437+0900/squad1-2-config/sq2_builder/SOUL.md",
+      "before_sha256": "ef7de1828eed7be3458acb23e7d107447deb3c793c5c10f1fbe994e33361683d",
+      "after_sha256": "26dab9fe6090e769b7db0cce65565422849f25aaf57eb01bcfb507210bdc95c6",
+      "before_size": 1356,
+      "after_size": 2812,
+      "preserved_before": "docs/audits/t_094c900a/SOUL.md.before",
+      "preserved_after": "docs/audits/t_094c900a/SOUL.md.after",
+      "preserved_diff": "docs/audits/t_094c900a/SOUL.md.diff"
+    },
+    {
+      "live_absolute_path": "/Users/sean/.hermes/profiles/sq2_builder/profile.yaml",
+      "before_source_absolute_path": "/Users/sean/.hermes/kanban/boards/agent-system/workspaces/t_8e5a98ac/backups/prechange-20260731T193437+0900/squad1-2-config/sq2_builder/profile.yaml",
+      "before_sha256": "dfd4e5ada02445f079cb864dcdd7fe3bb72f737c757f6f598333528e450637ee",
+      "after_sha256": "9fec84769527d0b4c3f7210d71938d91186665c769ffae5f45f7afa7ec363870",
+      "before_size": 306,
+      "after_size": 691,
+      "preserved_before": "docs/audits/t_094c900a/profile.yaml.before",
+      "preserved_after": "docs/audits/t_094c900a/profile.yaml.after",
+      "preserved_diff": "docs/audits/t_094c900a/profile.yaml.diff"
+    }
+  ],
+  "project_contract_history": {
+    "path": ".hermes.md",
+    "before": "absent at parent c6a41e78e4dc7336b283caa88c51dca2b7a82c5b",
+    "introduced_commit": "3b38ecf9c115cd70576c4760ef1fdecc02a9c392",
+    "introduced_at": "2026-07-31T23:19:40+09:00"
+  }
+}

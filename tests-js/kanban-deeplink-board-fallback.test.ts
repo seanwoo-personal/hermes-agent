@@ -90,7 +90,7 @@ function taskDetail(url: string): unknown {
     title: `Task ${id}`,
     body: "",
     assignee: "worker",
-    status: "running", // must be a valid COLUMN_DOT key
+    status: id === "t_blocked" ? "blocked" : "running", // valid COLUMN_DOT keys
     priority: 0,
     created_by: "tester",
     created_at: 0,
@@ -243,6 +243,30 @@ describe("kanban deep-link board fallback (real component)", () => {
     );
 
     expect(keepOnDefault).toEqual([]);
+
+    await act(async () => {
+      root.unmount();
+    });
+  });
+
+  it("exposes a blocked deep-linked task as an accessible modal even when it is absent from board columns", async () => {
+    window.history.replaceState({}, "", "/kanban?board=cookai&task=t_blocked");
+    window.localStorage.clear();
+    fetchCalls = [];
+    fetchImpl = boardFetch([{ slug: "default" }, { slug: "cookai" }]);
+
+    const root = await mount();
+
+    const dialog = document.querySelector<HTMLElement>(
+      '[role="dialog"][aria-modal="true"]',
+    );
+
+    expect(dialog).not.toBeNull();
+    expect(dialog?.getAttribute("aria-labelledby")).toBe("kanban-task-title-t_blocked");
+    expect(dialog?.textContent).toContain("t_blocked");
+    expect(dialog?.textContent).toContain("Task t_blocked");
+    expect(dialog?.textContent).toContain("blocked");
+    expect(dialog?.textContent).toContain("worker");
 
     await act(async () => {
       root.unmount();

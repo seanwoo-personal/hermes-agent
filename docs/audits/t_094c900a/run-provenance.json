@@ -1,0 +1,17 @@
+{
+  "task_id": "t_094c900a",
+  "kanban_run_id": 546,
+  "profile": "sq2_builder",
+  "session_id": "20260801_000741_a24eb2",
+  "session_state_db": "/Users/sean/.hermes/profiles/sq2_builder/state.db",
+  "session_state_readback": {
+    "source": "cli",
+    "model": "gpt-5.6-sol",
+    "billing_provider": "openai-codex",
+    "billing_mode": "subscription_included",
+    "cwd": "/Users/sean/.hermes/kanban/boards/agent-system/workspaces/t_094c900a"
+  },
+  "kanban_db": "/Users/sean/.hermes/kanban/boards/agent-system/kanban.db",
+  "kanban_task_session_id_field": "20260731_231244_e73d7f",
+  "correlation_note_ko": "동일 worker process 환경의 HERMES_KANBAN_RUN_ID=546, HERMES_SESSION_ID=20260801_000741_a24eb2를 사용해 profile state.db의 sessions/session_model_usage에서 실제 provider/model을 read-back했습니다. task.session_id 필드는 dispatcher 예약 시점 식별자로 별도 보존합니다."
+}

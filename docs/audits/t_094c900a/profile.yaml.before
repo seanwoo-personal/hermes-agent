@@ -1,0 +1,9 @@
+description: "SQ2_Builder \u2014 Squad 2 coding Builder. Performs implementation through\
+  \ authenticated Claude Code in an isolated workspace."
+description_auto: false
+display_name: SQ2_Builder
+organization: CPO Organization
+organization_order: 20
+profile_order: 70
+subgroup: Squad 2
+subgroup_order: 20
