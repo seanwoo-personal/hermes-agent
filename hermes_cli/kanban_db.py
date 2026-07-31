@@ -846,17 +846,40 @@ _BLOCKED_SQL = """
 def profiles_work_status(now: Optional[int] = None) -> dict:
     """Correlate profiles with live Kanban work across every board.
 
-    Returns ``{"checked_at": <epoch>, "profiles": {name: entry}}`` where each
-    ``entry`` is::
+    Returns::
+
+        {"checked_at": <epoch>,
+         "status": "ok" | "partial" | "error",
+         "profiles": {name: entry},
+         "boards": {"total": int, "read": int, "failed": [slug, ...]}}
+
+    where each ``entry`` is::
 
         {"status": "working"|"ready"|"blocked",
          "task": {"board", "id", "title"} | None,   # only for "working"
          "counts": {"working": int, "ready": int, "blocked": int}}
 
-    Only profiles with *some* work appear — a missing name means idle. The
-    read is board-aware (aggregates across ``list_boards``), read-only (plain
-    SELECTs; never creates or migrates a DB), and defensively per-board
-    guarded so a single corrupt/legacy board can't sink the whole response.
+    Only profiles with *some* work appear — a missing name means idle **only
+    when ``status == "ok"``**. The top-level ``status`` is the read-health
+    contract that makes an unreadable board distinguishable from a genuinely
+    idle profile (AC8):
+
+    * ``"ok"``      — the board list *and* every board DB present on disk read
+      cleanly. A profile's absence truthfully means idle.
+    * ``"partial"`` — the board list read, but at least one existing board's DB
+      failed to read while at least one other read cleanly. The profiles we
+      *did* observe are real, but a *missing* profile can no longer be assumed
+      idle: its work might live on the unreadable board. Callers surface those
+      as "unknown", not "idle".
+    * ``"error"``   — total failure: the board list could not be enumerated, or
+      every board that exists on disk failed to read. Nothing about the map can
+      be trusted; callers surface every profile as "unknown".
+
+    The read is board-aware (aggregates across ``list_boards``), read-only
+    (plain SELECTs; never creates or migrates a DB), and per-board guarded so a
+    single corrupt/legacy board can't sink the whole response — but the failure
+    is now *reported* (``boards.failed`` + ``status``) rather than silently
+    swallowed into a false-empty map.
 
     Precedence per profile is deterministic: ``working`` > ``ready`` >
     ``blocked``. When a profile is working on multiple cards/boards the shown
@@ -871,10 +894,19 @@ def profiles_work_status(now: Optional[int] = None) -> dict:
     ready_counts: dict[str, int] = {}
     blocked_counts: dict[str, int] = {}
 
+    # Read-health accounting. ``board_list_ok`` is False when we could not even
+    # enumerate the boards — completeness is then unknowable, which is a total
+    # failure regardless of whether the fallback default board happens to read.
+    board_list_ok = True
+    attempted = 0  # boards that exist on disk and were actually read
+    read_ok = 0
+    failed: list[str] = []
+
     try:
         boards = list_boards(include_archived=False)
     except Exception:
         _log.debug("profiles_work_status: list_boards failed", exc_info=True)
+        board_list_ok = False
         boards = [{"slug": DEFAULT_BOARD}]
 
     for meta in boards:
@@ -882,11 +914,22 @@ def profiles_work_status(now: Optional[int] = None) -> dict:
         try:
             path = kanban_db_path(slug)
         except Exception:
+            # Can't even resolve the board's path → we tried and failed to read
+            # it. Count it as a failed board, not an absent one.
+            _log.debug(
+                "profiles_work_status: kanban_db_path failed for %r",
+                slug,
+                exc_info=True,
+            )
+            attempted += 1
+            failed.append(slug)
             continue
         # Only read boards that already have a DB on disk — never materialise
-        # one just to answer a dashboard poll.
+        # one just to answer a dashboard poll. An absent DB is a legitimately
+        # empty board, NOT a read failure.
         if not path.exists():
             continue
+        attempted += 1
         conn: Optional[sqlite3.Connection] = None
         try:
             conn = _sqlite_connect(path)
@@ -911,12 +954,15 @@ def profiles_work_status(now: Optional[int] = None) -> dict:
                 blocked_counts[row["profile"]] = (
                     blocked_counts.get(row["profile"], 0) + int(row["n"])
                 )
+            read_ok += 1
         except Exception:
             # Corrupt board, pre-migration schema (missing column), locked
-            # DB, etc. Skip it; other boards still contribute honestly.
+            # DB, etc. Skip it for aggregation, but *record* the failure so the
+            # caller can tell "no work" apart from "couldn't read".
             _log.debug(
                 "profiles_work_status: skipping board %r", slug, exc_info=True
             )
+            failed.append(slug)
         finally:
             if conn is not None:
                 try:
@@ -946,7 +992,24 @@ def profiles_work_status(now: Optional[int] = None) -> dict:
         elif counts["blocked"] > 0:
             profiles[name] = {"status": "blocked", "task": None, "counts": counts}
 
-    return {"checked_at": now, "profiles": profiles}
+    # Collapse read-health into the three-state contract. Precedence:
+    #   * board list unknowable            -> error (completeness untrustworthy)
+    #   * boards attempted but none read   -> error (nothing contributed)
+    #   * some boards read, some failed    -> partial
+    #   * everything read cleanly          -> ok
+    if not board_list_ok or (attempted > 0 and read_ok == 0):
+        status = "error"
+    elif failed:
+        status = "partial"
+    else:
+        status = "ok"
+
+    return {
+        "checked_at": now,
+        "status": status,
+        "profiles": profiles,
+        "boards": {"total": attempted, "read": read_ok, "failed": failed},
+    }
 
 
 def remove_board(slug: str, *, archive: bool = True) -> dict:

@@ -22,39 +22,45 @@ describe("workStatusHref", () => {
 });
 
 describe("resolveWorkStatusUpdate", () => {
-  it("applies the latest successful result", () => {
-    expect(resolveWorkStatusUpdate(3, 3, { ok: true, profiles: working })).toEqual({
-      apply: true,
-      profiles: working,
-    });
+  it("applies the latest healthy result as a trustworthy view", () => {
+    expect(
+      resolveWorkStatusUpdate(3, 3, { ok: true, health: "ok", profiles: working }),
+    ).toEqual({ apply: true, view: { ok: true, profiles: working } });
   });
 
-  it("drops a superseded (out-of-order) response so stale Working can't return", () => {
+  it("drops a superseded (out-of-order) response so stale state can't return", () => {
     // reqSeq 2 resolves after reqSeq 3 was dispatched — must not apply.
-    expect(resolveWorkStatusUpdate(2, 3, { ok: true, profiles: working })).toEqual({
-      apply: false,
-      profiles: {},
-    });
+    expect(
+      resolveWorkStatusUpdate(2, 3, { ok: true, health: "ok", profiles: working })
+        .apply,
+    ).toBe(false);
   });
 
-  it("clears to Idle when the latest request fails (no lingering Working/link)", () => {
+  it("marks the view untrustworthy when the latest request fails", () => {
     expect(resolveWorkStatusUpdate(4, 4, { ok: false })).toEqual({
       apply: true,
-      profiles: {},
+      view: { ok: false, profiles: {} },
     });
   });
 
   it("ignores a failed *stale* request entirely", () => {
-    expect(resolveWorkStatusUpdate(1, 5, { ok: false })).toEqual({
-      apply: false,
-      profiles: {},
+    expect(resolveWorkStatusUpdate(1, 5, { ok: false }).apply).toBe(false);
+  });
+
+  it("treats a success with no profiles payload as an empty trustworthy view", () => {
+    expect(resolveWorkStatusUpdate(7, 7, { ok: true, health: "ok" })).toEqual({
+      apply: true,
+      view: { ok: true, profiles: {} },
     });
   });
 
-  it("treats a success with no profiles payload as a clear", () => {
-    expect(resolveWorkStatusUpdate(7, 7, { ok: true })).toEqual({
-      apply: true,
-      profiles: {},
-    });
+  it("keeps observed entries but marks untrustworthy on a partial read", () => {
+    expect(
+      resolveWorkStatusUpdate(8, 8, {
+        ok: true,
+        health: "partial",
+        profiles: working,
+      }),
+    ).toEqual({ apply: true, view: { ok: false, profiles: working } });
   });
 });

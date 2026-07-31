@@ -14,6 +14,8 @@ export interface ProfileWorkStatusLabels {
   ready: string;
   blocked: string;
   idle: string;
+  /** Shown when the Kanban read was unavailable/incomplete (≠ genuine Idle). */
+  unknown: string;
   /** Accessible-name template with {id} {title} {board} tokens. */
   openTask: string;
 }
@@ -26,6 +28,9 @@ const TONE: Record<WorkStatusKind, string> = {
   ready: "text-warning",
   blocked: "text-destructive",
   idle: "text-muted-foreground",
+  // Deliberately dimmer/italic-adjacent muted tone so "unavailable" reads as a
+  // non-committal state rather than a confident Idle.
+  unknown: "text-muted-foreground/60",
 };
 
 export interface ProfileWorkStatusProps {

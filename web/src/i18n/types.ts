@@ -424,6 +424,7 @@ export interface Translations {
     workReady?: string;
     workBlocked?: string;
     workIdle?: string;
+    workUnknown?: string;
     workOpenTask?: string;
   };
 

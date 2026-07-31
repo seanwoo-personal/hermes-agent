@@ -17,6 +17,7 @@ const labels: ProfileWorkStatusLabels = {
   ready: "Ready",
   blocked: "Blocked",
   idle: "Idle",
+  unknown: "Unavailable",
   openTask: "Open task {id}: {title} on the {board} board",
 };
 
@@ -87,13 +88,24 @@ describe("ProfileWorkStatus", () => {
     expect(c.textContent).toContain("t_zzz");
   });
 
-  it("renders Ready/Blocked/Idle as non-interactive status with no link", () => {
-    for (const status of ["ready", "blocked", "idle"] as const) {
+  it("renders Ready/Blocked/Idle/Unknown as non-interactive status with no link", () => {
+    for (const status of ["ready", "blocked", "idle", "unknown"] as const) {
       const c = render(<ProfileWorkStatus status={status} task={null} labels={labels} />);
       expect(c.querySelector("a")).toBeNull();
       expect(c.textContent).toContain(labels[status]);
       document.body.innerHTML = "";
     }
+  });
+
+  it("renders the unknown/unavailable state distinctly from a genuine Idle", () => {
+    const c = render(<ProfileWorkStatus status="unknown" task={null} labels={labels} />);
+    expect(c.querySelector("a")).toBeNull();
+    // "Unavailable" must NOT read as the confident "Idle".
+    expect(c.textContent).toContain("Unavailable");
+    expect(c.textContent).not.toContain("Idle");
+    expect(c.querySelector('[role="group"]')?.getAttribute("aria-label")).toBe(
+      "Agent: Unavailable",
+    );
   });
 
   it("normalizes working-with-no-task to Idle (never a false Working or dead link)", () => {

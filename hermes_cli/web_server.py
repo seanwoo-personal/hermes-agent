@@ -13544,10 +13544,12 @@ async def get_profiles_work_status_endpoint():
 
     This is deliberately independent of the gateway process probe: a profile
     can be Working while its gateway is stopped, or gateway-Running while its
-    agent work is Idle. The read is board-aware and best-effort — if the
-    kanban board is absent, uninitialised, or errors, we return an empty map
-    rather than failing the whole Profiles page. Never asserts Working without
-    a real, non-stale run that actually claimed the task.
+    agent work is Idle. The read is board-aware and best-effort per board, but
+    it is *truthful* about read health via the top-level ``status`` field
+    (``ok`` / ``partial`` / ``error``) so the dashboard can tell an unreadable
+    board apart from a genuinely idle profile (AC8) — it never silently
+    converts an unreadable board into a clean empty map. Never asserts Working
+    without a real, non-stale run that actually claimed the task.
 
     Declared as a static route *before* ``/api/profiles/{name}/...`` so the
     ``work-status`` segment is matched literally and never captured as a
@@ -13558,8 +13560,16 @@ async def get_profiles_work_status_endpoint():
         loop = asyncio.get_running_loop()
         return await loop.run_in_executor(None, kanban_db.profiles_work_status)
     except Exception:
+        # A crash reaching the aggregator is a *total* failure — report it as
+        # such rather than a clean empty board, so the UI shows "unavailable"
+        # (not a false Idle for every profile).
         _log.exception("GET /api/profiles/work-status failed")
-        return {"checked_at": int(time.time()), "profiles": {}}
+        return {
+            "checked_at": int(time.time()),
+            "status": "error",
+            "profiles": {},
+            "boards": {"total": 0, "read": 0, "failed": []},
+        }
 
 
 @app.get("/api/profiles/{name}/setup-command")

@@ -25,9 +25,13 @@ import {
 import spinners from "unicode-animations";
 import { H2 } from "@nous-research/ui/ui/components/typography/h2";
 import { api } from "@/lib/api";
-import type { ActiveProfileInfo, ProfileInfo, WorkStatusEntry } from "@/lib/api";
+import type { ActiveProfileInfo, ProfileInfo } from "@/lib/api";
 import { ProfileWorkStatus } from "@/components/ProfileWorkStatus";
-import { resolveWorkStatusUpdate } from "@/lib/profile-work-status";
+import {
+  deriveProfileWorkDisplay,
+  resolveWorkStatusUpdate,
+  type WorkStatusView,
+} from "@/lib/profile-work-status";
 import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
 import { useToast } from "@nous-research/ui/hooks/use-toast";
 import { useConfirmDelete } from "@nous-research/ui/hooks/use-confirm-delete";
@@ -258,12 +262,17 @@ export default function ProfilesPage() {
   const navigate = useNavigate();
   const [profiles, setProfiles] = useState<ProfileInfo[]>([]);
   const [activeInfo, setActiveInfo] = useState<ActiveProfileInfo | null>(null);
-  // Agent work status keyed by profile name; a missing key means Idle. Kept
-  // separate from `profiles` so its short poll never re-fetches the (heavier)
-  // profile list, and so a work-status hiccup can't blank the page.
-  const [workStatus, setWorkStatus] = useState<Record<string, WorkStatusEntry>>(
-    {},
-  );
+  // Agent work status view (read-health + per-profile entries). A missing key
+  // means Idle *only when the read was healthy* (`ok`); otherwise a missing
+  // profile renders "unavailable", never a false Idle. Kept separate from
+  // `profiles` so its short poll never re-fetches the (heavier) profile list,
+  // and so a work-status hiccup can't blank the page. Starts untrustworthy so
+  // the very first paint (before any poll resolves) shows "unavailable" rather
+  // than asserting Idle for everyone.
+  const [workView, setWorkView] = useState<WorkStatusView>({
+    ok: false,
+    profiles: {},
+  });
   // Monotonic dispatch counter backing loadWorkStatus's latest-request-wins.
   const workStatusSeq = useRef(0);
   const [loading, setLoading] = useState(true);
@@ -323,6 +332,7 @@ export default function ProfilesPage() {
       workReady: p.workReady ?? "Ready",
       workBlocked: p.workBlocked ?? "Blocked",
       workIdle: p.workIdle ?? "Idle",
+      workUnknown: p.workUnknown ?? "Unavailable",
       workOpenTask:
         p.workOpenTask ?? "Open task {id}: {title} on the {board} board",
     };
@@ -337,6 +347,7 @@ export default function ProfilesPage() {
       ready: L.workReady,
       blocked: L.workBlocked,
       idle: L.workIdle,
+      unknown: L.workUnknown,
       openTask: L.workOpenTask,
     }),
     [L],
@@ -449,22 +460,23 @@ export default function ProfilesPage() {
     return api
       .getProfilesWorkStatus()
       .then((res) => {
-        const { apply, profiles } = resolveWorkStatusUpdate(
+        const { apply, view } = resolveWorkStatusUpdate(
           seq,
           workStatusSeq.current,
-          { ok: true, profiles: res.profiles ?? {} },
+          { ok: true, health: res.status, profiles: res.profiles ?? {} },
         );
-        if (apply) setWorkStatus(profiles);
+        if (apply) setWorkView(view);
       })
       .catch(() => {
-        // A failed *latest* request clears to Idle — never keep a stale
-        // Working badge or a now-broken task deep link around.
-        const { apply, profiles } = resolveWorkStatusUpdate(
+        // A failed *latest* request marks the view untrustworthy so unconfirmed
+        // profiles render "Unavailable" (never a false Idle), and any stale
+        // Working badge or now-broken task deep link is cleared.
+        const { apply, view } = resolveWorkStatusUpdate(
           seq,
           workStatusSeq.current,
           { ok: false },
         );
-        if (apply) setWorkStatus(profiles);
+        if (apply) setWorkView(view);
       });
   }, []);
 
@@ -1278,11 +1290,20 @@ export default function ProfilesPage() {
                         </div>
 
                         <div className="min-w-0 border-l border-border/60 pl-3">
-                          <ProfileWorkStatus
-                            status={workStatus[p.name]?.status ?? "idle"}
-                            task={workStatus[p.name]?.task ?? null}
-                            labels={workLabels}
-                          />
+                          {(() => {
+                            // Health-aware: a missing profile is Idle only when
+                            // the latest read was trustworthy; otherwise it is
+                            // "Unavailable" (never a false Idle), with any stale
+                            // task link dropped.
+                            const d = deriveProfileWorkDisplay(workView, p.name);
+                            return (
+                              <ProfileWorkStatus
+                                status={d.status}
+                                task={d.task}
+                                labels={workLabels}
+                              />
+                            );
+                          })()}
                         </div>
                       </div>
 

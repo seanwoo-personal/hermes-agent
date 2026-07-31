@@ -3,7 +3,23 @@
 // deliberately independent of the gateway process probe: a profile can be
 // Working while its gateway is stopped, or gateway-Running while Idle.
 
-export type WorkStatusKind = "working" | "ready" | "blocked" | "idle";
+// `idle`    — read succeeded and the profile genuinely has no live work.
+// `unknown` — the read was unavailable/incomplete, so we CANNOT claim idle;
+//             any stale Working badge or task link is cleared and a non-link
+//             "Unavailable" state is shown instead (AC8). Distinct from idle.
+export type WorkStatusKind =
+  | "working"
+  | "ready"
+  | "blocked"
+  | "idle"
+  | "unknown";
+
+// Backend read-health contract (kanban_db.profiles_work_status):
+//  ok      — every board (and the board list) read cleanly; absence == idle.
+//  partial — some board failed; observed entries are real but a *missing*
+//            profile can no longer be trusted to be idle.
+//  error   — total failure; nothing in the map can be trusted.
+export type WorkStatusHealth = "ok" | "partial" | "error";
 
 export interface WorkStatusTask {
   board: string;
@@ -12,14 +28,16 @@ export interface WorkStatusTask {
 }
 
 export interface WorkStatusEntry {
-  status: Exclude<WorkStatusKind, "idle">;
+  status: Exclude<WorkStatusKind, "idle" | "unknown">;
   task: WorkStatusTask | null;
   counts: { working: number; ready: number; blocked: number };
 }
 
 export interface ProfilesWorkStatusResponse {
   checked_at: number;
+  status: WorkStatusHealth;
   profiles: Record<string, WorkStatusEntry>;
+  boards?: { total: number; read: number; failed: string[] };
 }
 
 /**
@@ -35,8 +53,21 @@ export function workStatusHref(task: Pick<WorkStatusTask, "board" | "id">): stri
 }
 
 export interface WorkStatusFetchOutcome {
+  /** The HTTP/network request itself resolved (vs threw/rejected). */
   ok: boolean;
+  /** Backend-reported read health. Absent ⇒ treated as `ok` for back-compat. */
+  health?: WorkStatusHealth;
   profiles?: Record<string, WorkStatusEntry>;
+}
+
+/**
+ * The reconciled view the Profiles page renders from. `ok` is the *trust*
+ * flag: true only when the latest read was fully healthy. When false, an
+ * unseen profile is rendered "unknown" (unavailable) rather than a false idle.
+ */
+export interface WorkStatusView {
+  ok: boolean;
+  profiles: Record<string, WorkStatusEntry>;
 }
 
 /**
@@ -44,22 +75,62 @@ export interface WorkStatusFetchOutcome {
  * latest-request-wins sequencing. The poller stamps every dispatch with a
  * monotonically increasing `reqSeq` and records the newest as `latestSeq`.
  *
- * Two invariants this enforces:
+ * Invariants:
  *  - **Out-of-order safety**: a superseded response (`reqSeq !== latestSeq`)
- *    is dropped, so a slow earlier request can never restore stale Working
- *    over a newer result (poll + visibility refresh can overlap).
- *  - **Clear-on-error**: when the *latest* request fails, we clear to empty
- *    (⇒ every profile renders Idle) rather than keeping the last-known map, so
- *    a stale Working badge or a now-broken task deep link can't linger.
+ *    is dropped, so a slow earlier request can never restore stale state over
+ *    a newer result (poll + visibility refresh can overlap).
+ *  - **Truthful trust flag**: a network failure OR a backend `partial`/`error`
+ *    read yields `ok:false`, so the UI shows *unknown* (not a false idle) for
+ *    profiles it can't confirm — while any Working entries actually observed in
+ *    a `partial` read are preserved (they're real, live claims).
+ *  - **Recovery**: the next fully-healthy read yields `ok:true`, restoring
+ *    normal idle/working/ready/blocked rendering.
  */
 export function resolveWorkStatusUpdate(
   reqSeq: number,
   latestSeq: number,
   outcome: WorkStatusFetchOutcome,
-): { apply: boolean; profiles: Record<string, WorkStatusEntry> } {
-  if (reqSeq !== latestSeq) return { apply: false, profiles: {} };
-  if (outcome.ok && outcome.profiles) {
-    return { apply: true, profiles: outcome.profiles };
+): { apply: boolean; view: WorkStatusView } {
+  if (reqSeq !== latestSeq) {
+    return { apply: false, view: { ok: true, profiles: {} } };
   }
-  return { apply: true, profiles: {} };
+  if (!outcome.ok) {
+    // The request itself failed — trust nothing.
+    return { apply: true, view: { ok: false, profiles: {} } };
+  }
+  const trustworthy = (outcome.health ?? "ok") === "ok";
+  return {
+    apply: true,
+    view: { ok: trustworthy, profiles: outcome.profiles ?? {} },
+  };
+}
+
+/**
+ * Resolve what a single profile's work badge should display, given the current
+ * reconciled view. This is the line between a *genuine idle* and an *unknown*
+ * (unavailable) state:
+ *
+ *  - A profile we observed as live Working (with a task) always shows Working
+ *    with its deep link — a confirmed claim is real even inside a partial read.
+ *  - When the read is trustworthy (`view.ok`), a profile's entry renders
+ *    verbatim, and *no entry* means genuinely idle.
+ *  - When the read is NOT trustworthy, any profile we can't positively confirm
+ *    as Working renders "unknown" — never a false idle, and any prior task link
+ *    is dropped.
+ */
+export function deriveProfileWorkDisplay(
+  view: WorkStatusView,
+  name: string,
+): { status: WorkStatusKind; task: WorkStatusTask | null } {
+  const entry = view.profiles[name];
+  if (entry?.status === "working" && entry.task) {
+    return { status: "working", task: entry.task };
+  }
+  if (!view.ok) {
+    return { status: "unknown", task: null };
+  }
+  if (!entry) {
+    return { status: "idle", task: null };
+  }
+  return { status: entry.status, task: entry.task ?? null };
 }

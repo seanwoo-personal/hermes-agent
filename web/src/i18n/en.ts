@@ -366,6 +366,7 @@ export const en: Translations = {
     workReady: "Ready",
     workBlocked: "Blocked",
     workIdle: "Idle",
+    workUnknown: "Unavailable",
     workOpenTask: "Open task {id}: {title} on the {board} board",
   },
 
