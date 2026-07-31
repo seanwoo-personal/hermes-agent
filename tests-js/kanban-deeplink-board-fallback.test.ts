@@ -265,23 +265,30 @@ describe("kanban deep-link board fallback (real component)", () => {
       if (url.includes("/config")) {
         return Promise.resolve({ render_markdown: true });
       }
+
       if (url.includes("/boards")) {
         return Promise.resolve({
           boards: [{ slug: "default" }, { slug: "agent-system" }],
           current: "default",
         });
       }
+
       if (url.includes("/board")) {
         return new Promise(() => {});
       }
+
       if (url.includes("/home-channels")) {
         return Promise.resolve({ home_channels: [] });
       }
+
       if (/\/tasks\//.test(url)) {
         const detail = taskDetail(url) as { task: { status: string } };
+
         detail.task.status = "blocked";
+
         return Promise.resolve(detail);
       }
+
       return Promise.resolve({});
     };
 
@@ -291,6 +298,7 @@ describe("kanban deep-link board fallback (real component)", () => {
     await act(async () => {
       root.render(React.createElement(KanbanPage));
     });
+
     for (let i = 0; i < 3; i++) {
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 10));
