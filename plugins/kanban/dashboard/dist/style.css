@@ -332,8 +332,6 @@
 
 .hermes-kanban-drawer {
   width: min(var(--hermes-kanban-drawer-width, 640px), 92vw);
-  max-width: 100vw;
-  min-width: 0;
   height: 100vh;
   /* Dynamic viewport unit excludes the mobile browser's collapsing chrome
      (URL/nav bars) so the drawer's bottom row stays reachable. Falls back to
@@ -344,7 +342,6 @@
   border-left: 1px solid var(--color-border);
   display: flex;
   flex-direction: column;
-  overflow: hidden;
   box-shadow: -4px 0 18px rgba(0, 0, 0, 0.35);
   animation: hermes-kanban-drawer-in 180ms ease-out;
 }
@@ -410,8 +407,6 @@
 .hermes-kanban-drawer-body {
   flex: 1;
   overflow-y: auto;
-  overflow-x: hidden;
-  min-width: 0;
   padding: 0.9rem;
   /* When no comment row is rendered (loading / error states), the scrolling
      body is the bottom-most element — extend its bottom padding past the
@@ -425,15 +420,9 @@
 .hermes-kanban-drawer-title {
   display: flex;
   align-items: center;
-  min-width: 0;
   gap: 0.5rem;
   font-size: 1rem;
   font-weight: 600;
-}
-
-.hermes-kanban-drawer-title-text {
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 .hermes-kanban-drawer-meta {
@@ -448,7 +437,6 @@
 
 .hermes-kanban-meta-row {
   display: flex;
-  min-width: 0;
   gap: 0.5rem;
   font-size: max(13px, 0.8rem);
 }
@@ -457,10 +445,8 @@
   color: var(--color-muted-foreground);
 }
 .hermes-kanban-meta-value {
-  flex: 1;
-  min-width: 0;
   color: var(--color-foreground);
-  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .hermes-kanban-actions {
@@ -787,11 +773,9 @@
 /* ---- Markdown rendering -------------------------------------------- */
 
 .hermes-kanban-md {
-  min-width: 0;
   font-size: max(13px, 0.85rem);
   line-height: 1.6;
   color: var(--color-foreground);
-  overflow-wrap: anywhere;
 }
 .hermes-kanban-md p  { margin: 0.25rem 0; }
 .hermes-kanban-md h1,
@@ -823,11 +807,6 @@
    * out this intentional pill. See #21086. */
   border-radius: 3px;
   color: inherit;
-}
-.hermes-kanban-md code:not(.hermes-kanban-md-code *) {
-  white-space: normal;
-  overflow-wrap: anywhere;
-  word-break: break-word;
 }
 /* Fenced code block. Set a visible background even when --color-foreground
  * is empty (color-mix falls through to transparent in that case), and force
