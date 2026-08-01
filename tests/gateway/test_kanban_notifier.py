@@ -1,6 +1,8 @@
 import asyncio
 from pathlib import Path
 
+import pytest
+
 
 from gateway.config import Platform
 from gateway.run import GatewayRunner
@@ -41,6 +43,42 @@ def _make_runner(adapter):
     runner.adapters = {Platform.TELEGRAM: adapter}
     runner._kanban_sub_fail_counts = {}
     return runner
+
+
+@pytest.mark.parametrize(
+    ("kind", "payload", "korean", "machine_tokens"),
+    [
+        ("completed", {"summary": "인계"}, "완료", ["Kanban"]),
+        ("blocked", {"reason": "입력 필요"}, "차단됨", ["Kanban"]),
+        ("gave_up", {"error": "spawn-error"}, "중단됨", ["worker", "spawn-error"]),
+        ("crashed", {}, "비정상 종료", ["worker", "pid", "dispatcher"]),
+        ("timed_out", {"limit_seconds": 42}, "제한 시간 초과", ["max_runtime=42s"]),
+        ("status", {"status": "ready"}, "상태", ["ready"]),
+    ],
+)
+def test_notifier_localizes_all_human_states_and_preserves_machine_tokens(
+    tmp_path, monkeypatch, kind, payload, korean, machine_tokens,
+):
+    db_path = tmp_path / f"localized-{kind}.db"
+    monkeypatch.setenv("HERMES_KANBAN_DB", str(db_path))
+    kb.init_db()
+    conn = kb.connect()
+    try:
+        tid = kb.create_task(conn, title="상태 알림", assignee="worker")
+        kb.add_notify_sub(conn, task_id=tid, platform="telegram", chat_id="chat-1")
+        kb._append_event(conn, tid, kind=kind, payload=payload)
+    finally:
+        conn.close()
+
+    adapter = RecordingAdapter()
+    asyncio.run(_run_one_notifier_tick(monkeypatch, _make_runner(adapter)))
+
+    assert len(adapter.sent) == 1
+    text = adapter.sent[0]["text"]
+    assert korean in text
+    assert tid in text
+    for token in machine_tokens:
+        assert token in text
 
 
 def _create_completed_subscription(summary="done once"):
@@ -204,7 +242,8 @@ def test_notifier_redelivers_same_kind_on_dispatch_cycle(tmp_path, monkeypatch):
 
     # First crash delivered.
     assert len(adapter.sent) == 1
-    assert "crashed" in adapter.sent[0]["text"].lower()
+    assert "worker 비정상 종료" in adapter.sent[0]["text"]
+    assert "dispatcher" in adapter.sent[0]["text"]
 
     # Subscription survives — the cursor advanced past event #1, but the
     # row is still there.
@@ -232,7 +271,8 @@ def test_notifier_redelivers_same_kind_on_dispatch_cycle(tmp_path, monkeypatch):
         f"Second crashed event should also notify; got {len(adapter.sent)} "
         f"deliveries (texts: {[d['text'] for d in adapter.sent]})"
     )
-    assert "crashed" in adapter.sent[1]["text"].lower()
+    assert "worker 비정상 종료" in adapter.sent[1]["text"]
+    assert "dispatcher" in adapter.sent[1]["text"]
 
 
 def test_notifier_owning_profile_adapter_no_default_fallback(tmp_path, monkeypatch):

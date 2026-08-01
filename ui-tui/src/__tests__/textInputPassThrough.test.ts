@@ -6,6 +6,10 @@ import { DEFAULT_VOICE_RECORD_KEY, parseVoiceRecordKey } from '../lib/platform.j
 const key = (overrides: Record<string, unknown> = {}) => ({ ctrl: false, meta: false, ...overrides }) as any
 
 describe('shouldPreserveCtrlJNewline', () => {
+  it('preserves the dashboard Shift+Enter LF as a composer newline', () => {
+    expect(shouldPreserveCtrlJNewline({ HERMES_TUI_DASHBOARD: '1', TERM: 'xterm-256color' })).toBe(true)
+  })
+
   it('preserves Ctrl+J as newline in Ghostty even when tmux masks TERM/TERM_PROGRAM', () => {
     expect(
       shouldPreserveCtrlJNewline({

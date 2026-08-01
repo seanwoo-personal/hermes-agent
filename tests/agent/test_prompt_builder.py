@@ -43,6 +43,22 @@ from hermes_cli.nous_subscription import NousFeatureState, NousSubscriptionFeatu
 
 
 class TestGuidanceConstants:
+    def test_korean_human_facing_guidance_covers_kanban_statuses_and_exceptions(self):
+        from agent.prompt_builder import KOREAN_HUMAN_FACING_GUIDANCE
+
+        for marker in (
+            "완료·진행·배분·실패·오류·차단·승인 요청·검토·검증·의존성·인수인계",
+            "`kanban_comment` body",
+            "`kanban_complete` summary/result/metadata",
+            "`kanban_block` reason",
+            "최종 보고",
+        ):
+            assert marker in KOREAN_HUMAN_FACING_GUIDANCE
+        assert "원인, 영향, 다음 조치" in KOREAN_HUMAN_FACING_GUIDANCE
+        assert "코드, 명령어, 파일 경로, 식별자" in KOREAN_HUMAN_FACING_GUIDANCE
+        assert "machine-readable 식별자와 원문 증거" in KOREAN_HUMAN_FACING_GUIDANCE
+        assert "영어가 필수" in KOREAN_HUMAN_FACING_GUIDANCE
+
     def test_memory_guidance_discourages_task_logs(self):
         assert "durable facts" in MEMORY_GUIDANCE
         assert "Do NOT save task progress" in MEMORY_GUIDANCE

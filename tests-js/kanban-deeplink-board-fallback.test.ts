@@ -248,4 +248,83 @@ describe("kanban deep-link board fallback (real component)", () => {
       root.unmount();
     });
   });
+
+  it.each([360, 1280])(
+    "opens the exact blocked task during a direct-load at %ipx before the board payload resolves",
+    async (viewportWidth) => {
+      window.history.replaceState(
+        {},
+        "",
+        "/kanban?board=agent-system&task=t_blocked",
+      );
+      Object.defineProperty(window, "innerWidth", {
+        configurable: true,
+        value: viewportWidth,
+      });
+      window.localStorage.clear();
+      fetchCalls = [];
+
+      // Keep the board payload pending, as happens on a large board during a
+      // fresh navigation or reload. The exact task endpoint is independent of
+      // the status-filtered columns and must still drive the drawer.
+      fetchImpl = (url: string): Promise<unknown> => {
+        if (url.includes("/config")) {
+          return Promise.resolve({ render_markdown: true });
+        }
+
+        if (url.includes("/boards")) {
+          return Promise.resolve({
+            boards: [{ slug: "default" }, { slug: "agent-system" }],
+            current: "default",
+          });
+        }
+
+        if (url.includes("/board")) {
+          return new Promise(() => {});
+        }
+
+        if (url.includes("/home-channels")) {
+          return Promise.resolve({ home_channels: [] });
+        }
+
+        if (/\/tasks\//.test(url)) {
+          const detail = taskDetail(url) as { task: { status: string } };
+
+          detail.task.status = "blocked";
+
+          return Promise.resolve(detail);
+        }
+
+        return Promise.resolve({});
+      };
+
+      const container = document.createElement("div");
+      document.body.appendChild(container);
+      const root = createRoot(container);
+      await act(async () => {
+        root.render(React.createElement(KanbanPage));
+      });
+
+      for (let i = 0; i < 3; i++) {
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        });
+      }
+
+      expect(fetchCalls).toContain(
+        "/api/plugins/kanban/tasks/t_blocked?board=agent-system",
+      );
+      expect(
+        fetchCalls.filter((url) => /\/tasks\/t_(?!blocked)/.test(url)),
+      ).toEqual([]);
+      expect(container.textContent).toContain("t_blocked");
+      expect(container.textContent).toContain("Task t_blocked");
+      expect(container.textContent).toContain("blocked");
+      expect(container.textContent).toContain("worker");
+
+      await act(async () => {
+        root.unmount();
+      });
+    },
+  );
 });

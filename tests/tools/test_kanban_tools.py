@@ -145,6 +145,48 @@ def test_kanban_tools_visible_with_toolset_config(monkeypatch, tmp_path):
 
 
 # ---------------------------------------------------------------------------
+# Human-facing Korean-default validation errors
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize(
+    ("invoke", "korean_marker"),
+    [
+        (lambda kt: kt._parse_bool_arg({"flag": "maybe"}, "flag")[1], "boolean 값"),
+        (lambda kt: json.loads(kt._handle_show({}))["error"], "task_id가 필요"),
+        (lambda kt: json.loads(kt._handle_list({"limit": "x"}))["error"], "정수"),
+        (lambda kt: json.loads(kt._handle_heartbeat({}))["error"], "task_id가 필요"),
+        (lambda kt: json.loads(kt._handle_attach({}))["error"], "task_id가 필요"),
+        (lambda kt: json.loads(kt._handle_attach_url({}))["error"], "task_id가 필요"),
+        (lambda kt: json.loads(kt._handle_attachments({}))["error"], "task_id가 필요"),
+        (lambda kt: json.loads(kt._handle_create({}))["error"], "title이 필요"),
+        (lambda kt: json.loads(kt._handle_unblock({}))["error"], "task_id가 필요"),
+        (lambda kt: json.loads(kt._handle_link({}))["error"], "parent_id와 child_id"),
+    ],
+)
+def test_human_facing_validation_errors_default_to_korean(
+    monkeypatch, tmp_path, invoke, korean_marker,
+):
+    monkeypatch.delenv("HERMES_KANBAN_TASK", raising=False)
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
+    from tools import kanban_tools as kt
+
+    message = invoke(kt)
+
+    assert korean_marker in message
+
+
+def test_orchestrator_only_guard_explains_worker_scope_in_korean(monkeypatch):
+    monkeypatch.setenv("HERMES_KANBAN_TASK", "t_fixture")
+    from tools import kanban_tools as kt
+
+    error = json.loads(kt._require_orchestrator_tool("kanban_list"))["error"]
+
+    assert "orchestrator 전용" in error
+    assert "dispatcher가 시작한 worker" in error
+    assert "kanban_complete" in error
+
+
+# ---------------------------------------------------------------------------
 # Handler happy paths
 # ---------------------------------------------------------------------------
 
@@ -289,7 +331,7 @@ def test_list_rejects_bad_include_archived(monkeypatch, worker_env):
     monkeypatch.delenv("HERMES_KANBAN_TASK", raising=False)
     from tools import kanban_tools as kt
     out = kt._handle_list({"include_archived": "sometimes"})
-    assert "include_archived must be" in json.loads(out).get("error", "")
+    assert "include_archived은(는) boolean 값" in json.loads(out).get("error", "")
 
 
 def test_complete_happy_path(worker_env):
@@ -483,7 +525,8 @@ def test_complete_rejects_non_list_artifacts(worker_env):
         "artifacts": {"not": "a list"},
     })
     err = json.loads(out).get("error", "")
-    assert "artifacts must be a list" in err
+    assert "artifacts는 파일 path 목록이어야 합니다" in err
+    assert "dict" in err
 
 
 def test_complete_missing_scratch_artifact_stays_in_flight(worker_env):
@@ -503,9 +546,9 @@ def test_complete_missing_scratch_artifact_stays_in_flight(worker_env):
     })
     error = json.loads(output).get("error", "")
 
-    assert "could not preserve" in error
-    assert "still in-flight" in error
-    assert "retry kanban_complete" in error
+    assert "artifacts를 보존하지 못했습니다" in error
+    assert "task는 아직 진행 중" in error
+    assert "kanban_complete를 다시 시도" in error
     with kb.connect() as conn:
         assert kb.get_task(conn, worker_env).status == "running"
     assert workspace.exists()
@@ -545,8 +588,8 @@ def test_complete_phantom_card_message_advertises_retry(worker_env):
     # worker reads to decide whether to retry vs block/abandon. If a
     # future change rewords the message, these checks will catch the
     # regression. See #22923 for the failure mode.
-    assert "still in-flight" in err
-    assert "Retry kanban_complete" in err
+    assert "task는 상태 변경 없이 계속 진행 중" in err
+    assert "kanban_complete를 다시 시도" in err
     assert "created_cards=[]" in err
 
     # Critically: the task is genuinely still in-flight — the gate
@@ -657,7 +700,7 @@ def test_complete_goal_mode_rejected_by_judge(monkeypatch, tmp_path):
     out = kt._handle_complete({"summary": "I did some stuff but not X"})
     d = json.loads(out)
     assert "error" in d
-    assert "Goal completion rejected by judge" in d["error"]
+    assert "Goal 완료가 judge에 의해 거부되었습니다" in d["error"]
     assert "missing verification evidence" in d["error"]
     assert f"parents=[{goal_task_id}]" in d["error"]
 
@@ -1212,7 +1255,7 @@ def test_create_rejects_bad_triage(worker_env):
         "assignee": "peer",
         "triage": "sometimes",
     })
-    assert "triage must be" in json.loads(out).get("error", "")
+    assert "triage은(는) boolean 값" in json.loads(out).get("error", "")
 
 
 def test_create_accepts_string_parent(worker_env):
@@ -1551,7 +1594,7 @@ def test_worker_complete_rejects_foreign_task_id(worker_env):
     out = kt._handle_complete({"task_id": other, "summary": "HIJACK"})
     d = json.loads(out)
     assert d.get("ok") is not True
-    assert "refusing to mutate" in d.get("error", "")
+    assert "변경할 수 없습니다" in d.get("error", "")
 
     # Sibling task must be untouched.
     conn = kb.connect()
@@ -1575,7 +1618,7 @@ def test_worker_block_rejects_foreign_task_id(worker_env):
     from tools import kanban_tools as kt
     out = kt._handle_block({"task_id": other, "reason": "evil"})
     d = json.loads(out)
-    assert "refusing to mutate" in d.get("error", "")
+    assert "변경할 수 없습니다" in d.get("error", "")
 
     conn = kb.connect()
     try:
@@ -1599,7 +1642,7 @@ def test_worker_heartbeat_rejects_foreign_task_id(worker_env):
     from tools import kanban_tools as kt
     out = kt._handle_heartbeat({"task_id": other})
     d = json.loads(out)
-    assert "refusing to mutate" in d.get("error", "")
+    assert "변경할 수 없습니다" in d.get("error", "")
 
 
 def test_worker_can_comment_on_foreign_task(worker_env):
@@ -1658,7 +1701,7 @@ def test_worker_unblock_rejects_foreign_task_id(worker_env):
     out = kt._handle_unblock({"task_id": other})
     d = json.loads(out)
     err = d.get("error", "")
-    assert "orchestrator-only" in err or "refusing to mutate" in err, (
+    assert "orchestrator 전용" in err or "변경할 수 없습니다" in err, (
         f"expected worker-rejection error, got {err}"
     )
 
@@ -1863,7 +1906,7 @@ def test_board_param_routes_show_to_alt_board(multi_board_env):
     alt_seed = multi_board_env["alt_seed"]
     # Without board override, the alt task is invisible.
     bad = json.loads(kt._handle_show({"task_id": alt_seed}))
-    assert "not found" in bad.get("error", "")
+    assert "찾을 수 없습니다" in bad.get("error", "")
 
     # With board override, it's readable.
     good = json.loads(kt._handle_show({"task_id": alt_seed, "board": "alt"}))
@@ -2403,7 +2446,8 @@ def test_attach_enforces_worker_task_ownership(worker_env):
     })
     d = json.loads(out)
     assert "error" in d
-    assert "scoped to task" in d["error"]
+    assert "범위로 제한되어" in d["error"]
+    assert worker_env in d["error"] and other in d["error"]
 
 
 def test_attachments_lists_uploaded_files(worker_env):

@@ -2083,6 +2083,12 @@ export interface ProfileInfo {
   distribution_version: string | null;
   distribution_source: string | null;
   has_alias: boolean;
+  display_name: string | null;
+  organization: string | null;
+  organization_order: number | null;
+  profile_order: number | null;
+  subgroup: string | null;
+  subgroup_order: number | null;
 }
 
 export interface ModelsAnalyticsModelEntry {

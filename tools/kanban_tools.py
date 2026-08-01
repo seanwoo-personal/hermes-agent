@@ -157,9 +157,9 @@ def _enforce_worker_task_ownership(tid: str) -> Optional[str]:
         return None
     if tid != env_tid:
         return tool_error(
-            f"worker is scoped to task {env_tid}; refusing to mutate "
-            f"{tid}. Use kanban_comment to hand off information to other "
-            f"tasks, or kanban_create to spawn follow-up work."
+            f"worker는 task {env_tid} 범위로 제한되어 {tid}을(를) 변경할 수 없습니다. "
+            f"다른 task에 정보를 인계하려면 kanban_comment를 사용하고, "
+            f"후속 작업을 만들려면 kanban_create를 사용하세요."
         )
     return None
 
@@ -312,7 +312,7 @@ def _parse_bool_arg(args: dict, name: str, *, default: bool = False):
         return True, None
     if text in {"false", "0", "no"}:
         return False, None
-    return default, f"{name} must be a boolean or 'true'/'false'"
+    return default, f"{name}은(는) boolean 값 또는 'true'/'false'여야 합니다"
 
 
 def _require_orchestrator_tool(tool_name: str) -> Optional[str]:
@@ -326,9 +326,9 @@ def _require_orchestrator_tool(tool_name: str) -> Optional[str]:
     """
     if os.environ.get("HERMES_KANBAN_TASK"):
         return tool_error(
-            f"{tool_name} is orchestrator-only; dispatcher-spawned workers "
-            "must use kanban_complete, kanban_block, kanban_heartbeat, or "
-            "kanban_comment for their assigned task."
+            f"{tool_name}은(는) orchestrator 전용입니다. dispatcher가 시작한 worker는 "
+            "배정된 task에 kanban_complete, kanban_block, kanban_heartbeat 또는 "
+            "kanban_comment를 사용해야 합니다."
         )
     return None
 
@@ -370,7 +370,7 @@ def _handle_show(args: dict, **kw) -> str:
     tid = _default_task_id(args.get("task_id"))
     if not tid:
         return tool_error(
-            "task_id is required (or set HERMES_KANBAN_TASK in the env)"
+            "task_id가 필요합니다(또는 env에 HERMES_KANBAN_TASK를 설정하세요)"
         )
     board = args.get("board")
     try:
@@ -378,7 +378,7 @@ def _handle_show(args: dict, **kw) -> str:
         try:
             task = kb.get_task(conn, tid)
             if task is None:
-                return tool_error(f"task {tid} not found")
+                return tool_error(f"task {tid}을(를) 찾을 수 없습니다")
             comments = kb.list_comments(conn, tid)
             events = kb.list_events(conn, tid)
             runs = kb.list_runs(conn, tid)
@@ -434,10 +434,10 @@ def _handle_show(args: dict, **kw) -> str:
             conn.close()
     except ValueError as e:
         # Invalid board slug surfaces as ValueError from _normalize_board_slug.
-        return tool_error(f"kanban_show: {e}")
+        return tool_error(f"kanban_show 오류: {e}")
     except Exception as e:
         logger.exception("kanban_show failed")
-        return tool_error(f"kanban_show: {e}")
+        return tool_error(f"kanban_show 오류: {e}")
 
 
 def _handle_list(args: dict, **kw) -> str:
@@ -457,11 +457,11 @@ def _handle_list(args: dict, **kw) -> str:
     try:
         limit = int(limit)
     except (TypeError, ValueError):
-        return tool_error("limit must be an integer")
+        return tool_error("limit은 정수여야 합니다")
     if limit < 1:
-        return tool_error("limit must be >= 1")
+        return tool_error("limit은 1 이상이어야 합니다")
     if limit > KANBAN_LIST_MAX_LIMIT:
-        return tool_error(f"limit must be <= {KANBAN_LIST_MAX_LIMIT}")
+        return tool_error(f"limit은 {KANBAN_LIST_MAX_LIMIT} 이하여야 합니다")
     board = args.get("board")
     try:
         kb, conn = _connect(board=board)
@@ -495,10 +495,10 @@ def _handle_list(args: dict, **kw) -> str:
         finally:
             conn.close()
     except ValueError as e:
-        return tool_error(f"kanban_list: {e}")
+        return tool_error(f"kanban_list 오류: {e}")
     except Exception as e:
         logger.exception("kanban_list failed")
-        return tool_error(f"kanban_list: {e}")
+        return tool_error(f"kanban_list 오류: {e}")
 
 
 def _handle_complete(args: dict, **kw) -> str:
@@ -506,7 +506,7 @@ def _handle_complete(args: dict, **kw) -> str:
     tid = _default_task_id(args.get("task_id"))
     if not tid:
         return tool_error(
-            "task_id is required (or set HERMES_KANBAN_TASK in the env)"
+            "task_id가 필요합니다(또는 env에 HERMES_KANBAN_TASK를 설정하세요)"
         )
     ownership_err = _enforce_worker_task_ownership(tid)
     if ownership_err:
@@ -533,7 +533,7 @@ def _handle_complete(args: dict, **kw) -> str:
             created_cards = [created_cards]
         if not isinstance(created_cards, (list, tuple)):
             return tool_error(
-                f"created_cards must be a list of task ids, got "
+                f"created_cards는 task id 목록이어야 합니다. 입력 형식: "
                 f"{type(created_cards).__name__}"
             )
         # Normalise: strings only, stripped, non-empty.
@@ -546,7 +546,7 @@ def _handle_complete(args: dict, **kw) -> str:
             artifacts = [artifacts]
         if not isinstance(artifacts, (list, tuple)):
             return tool_error(
-                f"artifacts must be a list of file paths, got "
+                f"artifacts는 파일 path 목록이어야 합니다. 입력 형식: "
                 f"{type(artifacts).__name__}"
             )
         artifacts = [
@@ -562,7 +562,7 @@ def _handle_complete(args: dict, **kw) -> str:
                 metadata = {}
             elif not isinstance(metadata, dict):
                 return tool_error(
-                    f"metadata must be an object/dict, got "
+                    f"metadata는 object/dict여야 합니다. 입력 형식: "
                     f"{type(metadata).__name__}"
                 )
             # Don't overwrite an existing metadata.artifacts the worker
@@ -581,11 +581,11 @@ def _handle_complete(args: dict, **kw) -> str:
                 metadata["artifacts"] = artifacts
     if not (summary or result):
         return tool_error(
-            "provide at least one of: summary (preferred), result"
+            "summary(권장) 또는 result 중 하나 이상을 제공하세요"
         )
     if metadata is not None and not isinstance(metadata, dict):
         return tool_error(
-            f"metadata must be an object/dict, got {type(metadata).__name__}"
+            f"metadata는 object/dict여야 합니다. 입력 형식: {type(metadata).__name__}"
         )
     metadata = _stamp_worker_session_metadata(tid, metadata)
     board = args.get("board")
@@ -616,11 +616,10 @@ def _handle_complete(args: dict, **kw) -> str:
                     )
                 if verdict != "done":
                     return tool_error(
-                        f"Goal completion rejected by judge: {reason}. "
-                        f"To proceed, either: (1) provide explicit acceptance "
-                        f"evidence in your summary matching the task's criteria, "
-                        f"or (2) create continuation tasks with parents=[{tid}] "
-                        f"and keep this task alive."
+                        f"Goal 완료가 judge에 의해 거부되었습니다: {reason}. "
+                        f"계속하려면 (1) task 기준에 맞는 명시적인 인수 증거를 "
+                        f"summary에 제공하거나, (2) parents=[{tid}]로 후속 task를 "
+                        f"생성하고 이 task를 계속 진행 상태로 유지하세요."
                     )
 
             try:
@@ -632,10 +631,10 @@ def _handle_complete(args: dict, **kw) -> str:
                 )
             except kb.ArtifactPreservationError as artifact_err:
                 return tool_error(
-                    f"kanban_complete could not preserve the declared artifacts: "
-                    f"{artifact_err}. Your task is still in-flight and its "
-                    f"scratch workspace was kept. Fix the artifact path or "
-                    f"storage error, then retry kanban_complete with the same handoff."
+                    f"kanban_complete가 선언된 artifacts를 보존하지 못했습니다: "
+                    f"{artifact_err}. task는 아직 진행 중이며 scratch workspace는 "
+                    f"보존되었습니다. artifact path 또는 저장소 오류를 수정한 뒤 "
+                    f"같은 인계 내용으로 kanban_complete를 다시 시도하세요."
                 )
             except kb.HallucinatedCardsError as hall_err:
                 # Structured rejection — surface the phantom ids so the
@@ -649,27 +648,26 @@ def _handle_complete(args: dict, **kw) -> str:
                 # failure and either blocks or crashes the run instead
                 # of retrying. See #22923.
                 return tool_error(
-                    f"kanban_complete blocked: the following created_cards "
-                    f"do not exist or were not created by this worker: "
+                    f"kanban_complete가 차단되었습니다. 다음 created_cards가 존재하지 않거나 "
+                    f"이 worker가 생성하지 않았습니다: "
                     f"{', '.join(hall_err.phantom)}. "
-                    f"Your task is still in-flight (no state change). "
-                    f"Retry kanban_complete with the same summary/metadata "
-                    f"and either drop these ids from created_cards, or pass "
-                    f"created_cards=[] to skip the card-claim check entirely."
+                    f"task는 상태 변경 없이 계속 진행 중입니다. 같은 summary/metadata로 "
+                    f"kanban_complete를 다시 시도하면서 해당 id를 created_cards에서 "
+                    f"제외하거나, created_cards=[]를 전달해 card-claim 검사를 건너뛰세요."
                 )
             if not ok:
                 return tool_error(
-                    f"could not complete {tid} (unknown id or already terminal)"
+                    f"{tid}을(를) 완료할 수 없습니다(알 수 없는 id이거나 이미 terminal 상태입니다)"
                 )
             run = kb.latest_run(conn, tid)
             return _ok(task_id=tid, run_id=run.id if run else None)
         finally:
             conn.close()
     except ValueError as e:
-        return tool_error(f"kanban_complete: {e}")
+        return tool_error(f"kanban_complete 오류: {e}")
     except Exception as e:
         logger.exception("kanban_complete failed")
-        return tool_error(f"kanban_complete: {e}")
+        return tool_error(f"kanban_complete 오류: {e}")
 
 
 def _handle_block(args: dict, **kw) -> str:
@@ -677,14 +675,14 @@ def _handle_block(args: dict, **kw) -> str:
     tid = _default_task_id(args.get("task_id"))
     if not tid:
         return tool_error(
-            "task_id is required (or set HERMES_KANBAN_TASK in the env)"
+            "task_id가 필요합니다(또는 env에 HERMES_KANBAN_TASK를 설정하세요)"
         )
     ownership_err = _enforce_worker_task_ownership(tid)
     if ownership_err:
         return ownership_err
     reason = args.get("reason")
     if not reason or not str(reason).strip():
-        return tool_error("reason is required — explain what input you need")
+        return tool_error("reason이 필요합니다. 어떤 입력이 필요한지 설명하세요")
     reason = redact_sensitive_text(str(reason), force=True)
     kind = args.get("kind")
     board = args.get("board")
@@ -693,7 +691,7 @@ def _handle_block(args: dict, **kw) -> str:
         if kind is not None and kind not in kb.VALID_BLOCK_KINDS:
             conn.close()
             return tool_error(
-                f"kind must be one of {sorted(kb.VALID_BLOCK_KINDS)} (or omit it)"
+                f"kind는 {sorted(kb.VALID_BLOCK_KINDS)} 중 하나여야 합니다(또는 생략하세요)"
             )
         # Goal-mode block gate (Issue #38696, sibling of the kanban_complete
         # judge gate in #38367). kanban_block is a second exit path out of
@@ -713,11 +711,10 @@ def _handle_block(args: dict, **kw) -> str:
         ):
             conn.close()
             return tool_error(
-                f"goal_mode tasks can only block with kind in "
-                f"{sorted(_GOAL_MODE_BLOCK_ALLOWED_KINDS)} (got {kind!r}). "
-                f"If the task is actually finished or cannot proceed for "
-                f"another reason, call kanban_complete instead — the "
-                f"completion judge will evaluate it."
+                f"goal_mode task는 kind가 "
+                f"{sorted(_GOAL_MODE_BLOCK_ALLOWED_KINDS)} 중 하나일 때만 차단할 수 있습니다(입력: {kind!r}). "
+                f"task가 실제로 완료되었거나 다른 이유로 진행할 수 없다면 "
+                f"kanban_complete를 호출하세요. completion judge가 이를 평가합니다."
             )
         try:
             ok = kb.block_task(
@@ -728,8 +725,8 @@ def _handle_block(args: dict, **kw) -> str:
             )
             if not ok:
                 return tool_error(
-                    f"could not block {tid} (unknown id or not in "
-                    f"running/ready)"
+                    f"{tid}을(를) 차단할 수 없습니다(알 수 없는 id이거나 "
+                    f"running/ready 상태가 아닙니다)"
                 )
             run = kb.latest_run(conn, tid)
             # Tell the worker where the task actually landed so it doesn't
@@ -744,10 +741,10 @@ def _handle_block(args: dict, **kw) -> str:
         finally:
             conn.close()
     except ValueError as e:
-        return tool_error(f"kanban_block: {e}")
+        return tool_error(f"kanban_block 오류: {e}")
     except Exception as e:
         logger.exception("kanban_block failed")
-        return tool_error(f"kanban_block: {e}")
+        return tool_error(f"kanban_block 오류: {e}")
 
 
 def _handle_heartbeat(args: dict, **kw) -> str:
@@ -763,7 +760,7 @@ def _handle_heartbeat(args: dict, **kw) -> str:
     tid = _default_task_id(args.get("task_id"))
     if not tid:
         return tool_error(
-            "task_id is required (or set HERMES_KANBAN_TASK in the env)"
+            "task_id가 필요합니다(또는 env에 HERMES_KANBAN_TASK를 설정하세요)"
         )
     ownership_err = _enforce_worker_task_ownership(tid)
     if ownership_err:
@@ -789,16 +786,16 @@ def _handle_heartbeat(args: dict, **kw) -> str:
             )
             if not ok:
                 return tool_error(
-                    f"could not heartbeat {tid} (unknown id or not running)"
+                    f"{tid}의 heartbeat를 기록할 수 없습니다(알 수 없는 id이거나 running 상태가 아닙니다)"
                 )
             return _ok(task_id=tid)
         finally:
             conn.close()
     except ValueError as e:
-        return tool_error(f"kanban_heartbeat: {e}")
+        return tool_error(f"kanban_heartbeat 오류: {e}")
     except Exception as e:
         logger.exception("kanban_heartbeat failed")
-        return tool_error(f"kanban_heartbeat: {e}")
+        return tool_error(f"kanban_heartbeat 오류: {e}")
 
 
 def _handle_comment(args: dict, **kw) -> str:
@@ -806,12 +803,12 @@ def _handle_comment(args: dict, **kw) -> str:
     tid = args.get("task_id")
     if not tid:
         return tool_error(
-            "task_id is required (use the current task id if that's what "
-            "you mean — pulls from env but kept explicit here)"
+            "task_id가 필요합니다(현재 task를 의미한다면 해당 id를 사용하세요. "
+            "env에서 가져올 수 있지만 여기서는 명시적으로 유지합니다)"
         )
     body = args.get("body")
     if not body or not str(body).strip():
-        return tool_error("body is required")
+        return tool_error("body가 필요합니다")
     body = redact_sensitive_text(str(body), force=True)
     # Author is intentionally derived from the worker's own runtime
     # identity, NOT from caller-supplied args. Comments are injected
@@ -832,10 +829,10 @@ def _handle_comment(args: dict, **kw) -> str:
         finally:
             conn.close()
     except ValueError as e:
-        return tool_error(f"kanban_comment: {e}")
+        return tool_error(f"kanban_comment 오류: {e}")
     except Exception as e:
         logger.exception("kanban_comment failed")
-        return tool_error(f"kanban_comment: {e}")
+        return tool_error(f"kanban_comment 오류: {e}")
 
 
 def _handle_attach(args: dict, **kw) -> str:
@@ -851,23 +848,23 @@ def _handle_attach(args: dict, **kw) -> str:
     tid = _default_task_id(args.get("task_id"))
     if not tid:
         return tool_error(
-            "task_id is required (or set HERMES_KANBAN_TASK in the env)"
+            "task_id가 필요합니다(또는 env에 HERMES_KANBAN_TASK를 설정하세요)"
         )
     ownership_err = _enforce_worker_task_ownership(tid)
     if ownership_err:
         return ownership_err
     filename = args.get("filename")
     if not filename or not str(filename).strip():
-        return tool_error("filename is required")
+        return tool_error("filename이 필요합니다")
     content_b64 = args.get("content_base64")
     if not content_b64 or not str(content_b64).strip():
-        return tool_error("content_base64 is required")
+        return tool_error("content_base64가 필요합니다")
     import base64
     import binascii
     try:
         data = base64.b64decode(str(content_b64), validate=True)
     except (binascii.Error, ValueError) as e:
-        return tool_error(f"content_base64 is not valid base64: {e}")
+        return tool_error(f"content_base64가 유효한 base64가 아닙니다: {e}")
     content_type = args.get("content_type")
     board = args.get("board")
     try:
@@ -886,12 +883,12 @@ def _handle_attach(args: dict, **kw) -> str:
         finally:
             conn.close()
     except kb.AttachmentTooLarge as e:
-        return tool_error(f"kanban_attach: {e}")
+        return tool_error(f"kanban_attach 오류: {e}")
     except ValueError as e:
-        return tool_error(f"kanban_attach: {e}")
+        return tool_error(f"kanban_attach 오류: {e}")
     except Exception as e:
         logger.exception("kanban_attach failed")
-        return tool_error(f"kanban_attach: {e}")
+        return tool_error(f"kanban_attach 오류: {e}")
 
 
 _MAX_ATTACH_URL_REDIRECTS = 5
@@ -970,14 +967,14 @@ def _handle_attach_url(args: dict, **kw) -> str:
     tid = _default_task_id(args.get("task_id"))
     if not tid:
         return tool_error(
-            "task_id is required (or set HERMES_KANBAN_TASK in the env)"
+            "task_id가 필요합니다(또는 env에 HERMES_KANBAN_TASK를 설정하세요)"
         )
     ownership_err = _enforce_worker_task_ownership(tid)
     if ownership_err:
         return ownership_err
     url = args.get("url")
     if not url or not str(url).strip():
-        return tool_error("url is required")
+        return tool_error("url이 필요합니다")
     url = str(url).strip()
     filename = args.get("filename") or args.get("title")
     if not filename or not str(filename).strip():
@@ -990,10 +987,10 @@ def _handle_attach_url(args: dict, **kw) -> str:
     try:
         data, fetched_ct = _download_url_with_cap(url, kb.KANBAN_ATTACHMENT_MAX_BYTES)
     except ValueError as e:
-        return tool_error(f"kanban_attach_url: {e}")
+        return tool_error(f"kanban_attach_url 오류: {e}")
     except Exception as e:
         logger.exception("kanban_attach_url download failed")
-        return tool_error(f"kanban_attach_url: failed to fetch {url}: {e}")
+        return tool_error(f"kanban_attach_url이 {url}을(를) 가져오지 못했습니다: {e}")
     try:
         _, conn = _connect(board=board)
         try:
@@ -1010,12 +1007,12 @@ def _handle_attach_url(args: dict, **kw) -> str:
         finally:
             conn.close()
     except kb.AttachmentTooLarge as e:
-        return tool_error(f"kanban_attach_url: {e}")
+        return tool_error(f"kanban_attach_url 오류: {e}")
     except ValueError as e:
-        return tool_error(f"kanban_attach_url: {e}")
+        return tool_error(f"kanban_attach_url 오류: {e}")
     except Exception as e:
         logger.exception("kanban_attach_url failed")
-        return tool_error(f"kanban_attach_url: {e}")
+        return tool_error(f"kanban_attach_url 오류: {e}")
 
 
 def _handle_attachments(args: dict, **kw) -> str:
@@ -1023,14 +1020,14 @@ def _handle_attachments(args: dict, **kw) -> str:
     tid = _default_task_id(args.get("task_id"))
     if not tid:
         return tool_error(
-            "task_id is required (or set HERMES_KANBAN_TASK in the env)"
+            "task_id가 필요합니다(또는 env에 HERMES_KANBAN_TASK를 설정하세요)"
         )
     board = args.get("board")
     try:
         kb, conn = _connect(board=board)
         try:
             if kb.get_task(conn, tid) is None:
-                return tool_error(f"task {tid} not found")
+                return tool_error(f"task {tid}을(를) 찾을 수 없습니다")
             atts = kb.list_attachments(conn, tid)
             return json.dumps({
                 "ok": True,
@@ -1051,10 +1048,10 @@ def _handle_attachments(args: dict, **kw) -> str:
         finally:
             conn.close()
     except ValueError as e:
-        return tool_error(f"kanban_attachments: {e}")
+        return tool_error(f"kanban_attachments 오류: {e}")
     except Exception as e:
         logger.exception("kanban_attachments failed")
-        return tool_error(f"kanban_attachments: {e}")
+        return tool_error(f"kanban_attachments 오류: {e}")
 
 
 def _handle_create(args: dict, **kw) -> str:
@@ -1065,12 +1062,12 @@ def _handle_create(args: dict, **kw) -> str:
     """
     title = args.get("title")
     if not title or not str(title).strip():
-        return tool_error("title is required")
+        return tool_error("title이 필요합니다")
     assignee = args.get("assignee")
     if not assignee:
         return tool_error(
-            "assignee is required — name the profile that should execute this "
-            "task (the dispatcher will only spawn tasks with an assignee)"
+            "assignee가 필요합니다. 이 task를 실행할 profile을 지정하세요"
+            "(dispatcher는 assignee가 있는 task만 시작합니다)"
         )
     body = args.get("body")
     parents = args.get("parents") or []
@@ -1105,7 +1102,7 @@ def _handle_create(args: dict, **kw) -> str:
         skills = [skills]
     if skills is not None and not isinstance(skills, (list, tuple)):
         return tool_error(
-            f"skills must be a list of skill names, got {type(skills).__name__}"
+            f"skills는 skill 이름 목록이어야 합니다. 입력 형식: {type(skills).__name__}"
         )
     goal_mode, goal_bool_error = _parse_bool_arg(args, "goal_mode")
     if goal_bool_error:
@@ -1115,7 +1112,7 @@ def _handle_create(args: dict, **kw) -> str:
         parents = [parents]
     if not isinstance(parents, (list, tuple)):
         return tool_error(
-            f"parents must be a list of task ids, got {type(parents).__name__}"
+            f"parents는 task id 목록이어야 합니다. 입력 형식: {type(parents).__name__}"
         )
     board = args.get("board")
     try:
@@ -1170,10 +1167,10 @@ def _handle_create(args: dict, **kw) -> str:
         finally:
             conn.close()
     except ValueError as e:
-        return tool_error(f"kanban_create: {e}")
+        return tool_error(f"kanban_create 오류: {e}")
     except Exception as e:
         logger.exception("kanban_create failed")
-        return tool_error(f"kanban_create: {e}")
+        return tool_error(f"kanban_create 오류: {e}")
 
 
 def _maybe_auto_subscribe(conn: Any, task_id: str) -> bool:
@@ -1282,7 +1279,7 @@ def _handle_unblock(args: dict, **kw) -> str:
         return guard
     tid = args.get("task_id")
     if not tid:
-        return tool_error("task_id is required")
+        return tool_error("task_id가 필요합니다")
     ownership_err = _enforce_worker_task_ownership(str(tid))
     if ownership_err:
         return ownership_err
@@ -1292,16 +1289,16 @@ def _handle_unblock(args: dict, **kw) -> str:
         try:
             ok = kb.unblock_task(conn, str(tid))
             if not ok:
-                return tool_error(f"could not unblock {tid} (not blocked or unknown)")
+                return tool_error(f"{tid}의 차단을 해제할 수 없습니다(blocked 상태가 아니거나 알 수 없는 id입니다)")
             task = kb.get_task(conn, str(tid))
             return _ok(task_id=str(tid), status=task.status if task else None)
         finally:
             conn.close()
     except ValueError as e:
-        return tool_error(f"kanban_unblock: {e}")
+        return tool_error(f"kanban_unblock 오류: {e}")
     except Exception as e:
         logger.exception("kanban_unblock failed")
-        return tool_error(f"kanban_unblock: {e}")
+        return tool_error(f"kanban_unblock 오류: {e}")
 
 
 def _handle_link(args: dict, **kw) -> str:
@@ -1309,7 +1306,7 @@ def _handle_link(args: dict, **kw) -> str:
     parent_id = args.get("parent_id")
     child_id = args.get("child_id")
     if not parent_id or not child_id:
-        return tool_error("both parent_id and child_id are required")
+        return tool_error("parent_id와 child_id가 모두 필요합니다")
     board = args.get("board")
     try:
         kb, conn = _connect(board=board)
@@ -1320,10 +1317,10 @@ def _handle_link(args: dict, **kw) -> str:
             conn.close()
     except ValueError as e:
         # Covers cycle + self-parent rejections
-        return tool_error(f"kanban_link: {e}")
+        return tool_error(f"kanban_link 오류: {e}")
     except Exception as e:
         logger.exception("kanban_link failed")
-        return tool_error(f"kanban_link: {e}")
+        return tool_error(f"kanban_link 오류: {e}")
 
 
 # ---------------------------------------------------------------------------

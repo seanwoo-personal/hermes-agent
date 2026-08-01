@@ -13189,6 +13189,12 @@ def _profile_to_dict(info) -> Dict[str, Any]:
         "gateway_running": bool(_profile_attr(info, "gateway_running", False)),
         "description": _profile_attr(info, "description", "") or "",
         "description_auto": bool(_profile_attr(info, "description_auto", False)),
+        "display_name": _profile_attr(info, "display_name", "") or "",
+        "organization": _profile_attr(info, "organization", "") or "",
+        "organization_order": int(_profile_attr(info, "organization_order", 999) or 999),
+        "profile_order": int(_profile_attr(info, "profile_order", 999) or 999),
+        "subgroup": _profile_attr(info, "subgroup", "") or "",
+        "subgroup_order": int(_profile_attr(info, "subgroup_order", 999) or 999),
         "distribution_name": _profile_attr(info, "distribution_name"),
         "distribution_version": _profile_attr(info, "distribution_version"),
         "distribution_source": _profile_attr(info, "distribution_source"),
@@ -13207,6 +13213,7 @@ def _fallback_profile_dicts(profiles_mod) -> List[Dict[str, Any]]:
     default_home = profiles_mod._get_default_hermes_home()
     if default_home.is_dir():
         model, provider = _safe(lambda: profiles_mod._read_config_model(default_home), (None, None))
+        meta = _safe(lambda: profiles_mod.read_profile_meta(default_home), {})
         profiles.append({
             "name": "default",
             "path": str(default_home),
@@ -13216,8 +13223,14 @@ def _fallback_profile_dicts(profiles_mod) -> List[Dict[str, Any]]:
             "has_env": (default_home / ".env").exists(),
             "skill_count": _safe(lambda: profiles_mod._count_skills(default_home), 0),
             "gateway_running": _safe(lambda: profiles_mod._check_gateway_running(default_home), False),
-            "description": _safe(lambda: profiles_mod.read_profile_meta(default_home).get("description", ""), ""),
-            "description_auto": _safe(lambda: profiles_mod.read_profile_meta(default_home).get("description_auto", False), False),
+            "description": meta.get("description", ""),
+            "description_auto": meta.get("description_auto", False),
+            "display_name": meta.get("display_name", ""),
+            "organization": meta.get("organization", ""),
+            "organization_order": meta.get("organization_order", 999),
+            "profile_order": meta.get("profile_order", 999),
+            "subgroup": meta.get("subgroup", ""),
+            "subgroup_order": meta.get("subgroup_order", 999),
             "distribution_name": None,
             "distribution_version": None,
             "distribution_source": None,
@@ -13230,6 +13243,7 @@ def _fallback_profile_dicts(profiles_mod) -> List[Dict[str, Any]]:
             if not entry.is_dir() or not profiles_mod._PROFILE_ID_RE.match(entry.name):
                 continue
             model, provider = _safe(lambda entry=entry: profiles_mod._read_config_model(entry), (None, None))
+            meta = _safe(lambda entry=entry: profiles_mod.read_profile_meta(entry), {})
             profiles.append({
                 "name": entry.name,
                 "path": str(entry),
@@ -13239,8 +13253,14 @@ def _fallback_profile_dicts(profiles_mod) -> List[Dict[str, Any]]:
                 "has_env": (entry / ".env").exists(),
                 "skill_count": _safe(lambda entry=entry: profiles_mod._count_skills(entry), 0),
                 "gateway_running": _safe(lambda entry=entry: profiles_mod._check_gateway_running(entry), False),
-                "description": _safe(lambda entry=entry: profiles_mod.read_profile_meta(entry).get("description", ""), ""),
-                "description_auto": _safe(lambda entry=entry: profiles_mod.read_profile_meta(entry).get("description_auto", False), False),
+                "description": meta.get("description", ""),
+                "description_auto": meta.get("description_auto", False),
+                "display_name": meta.get("display_name", ""),
+                "organization": meta.get("organization", ""),
+                "organization_order": meta.get("organization_order", 999),
+                "profile_order": meta.get("profile_order", 999),
+                "subgroup": meta.get("subgroup", ""),
+                "subgroup_order": meta.get("subgroup_order", 999),
                 "distribution_name": None,
                 "distribution_version": None,
                 "distribution_source": None,

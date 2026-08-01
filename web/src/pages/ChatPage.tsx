@@ -36,6 +36,7 @@ import { usePageHeader } from "@/contexts/usePageHeader";
 import { useI18n } from "@/i18n";
 import { api } from "@/lib/api";
 import { latchChatActivation } from "@/lib/chat-activation";
+import { shouldInsertChatNewline } from "@/lib/chat-keyboard";
 import { normalizeSessionTitle } from "@/lib/chat-title";
 import {
   PTY_CONNECTING_TIMEOUT_MS,
@@ -630,6 +631,18 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
 
     term.attachCustomKeyEventHandler((ev) => {
       if (ev.type !== "keydown") return true;
+
+      // xterm normally encodes plain Enter and Shift+Enter as the same CR,
+      // so the PTY/TUI cannot know that the user requested a newline. Send a
+      // bare LF for the documented browser chord; dashboard-mode TUI input
+      // explicitly preserves that LF as a composer newline. Plain Enter keeps
+      // xterm's normal CR path and therefore remains explicit send.
+      if (shouldInsertChatNewline(ev)) {
+        ev.preventDefault();
+        const socket = wsRef.current;
+        if (socket?.readyState === WebSocket.OPEN) socket.send("\n");
+        return false;
+      }
 
       // Copy: Cmd+C on macOS, Ctrl+Shift+C on other platforms. Bare Ctrl+C
       // is reserved for SIGINT to the TUI child — matches xterm / gnome-terminal /

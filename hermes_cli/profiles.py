@@ -650,6 +650,15 @@ class ProfileInfo:
     # surfaces a "review" badge in this case so the user can edit or
     # accept.
     description_auto: bool = False
+    # Optional presentation metadata used by management surfaces to render an
+    # organization chart without encoding company-specific profile names in
+    # the dashboard. Persisted alongside the description in profile.yaml.
+    display_name: str = ""
+    organization: str = ""
+    organization_order: int = 999
+    profile_order: int = 999
+    subgroup: str = ""
+    subgroup_order: int = 999
 
 
 def _read_distribution_meta(profile_dir: Path) -> tuple:
@@ -821,19 +830,40 @@ def read_profile_meta(profile_dir: Path) -> dict:
     ``hermes profile list``.
     """
     path = _profile_yaml_path(profile_dir)
+    defaults = {
+        "description": "",
+        "description_auto": False,
+        "display_name": "",
+        "organization": "",
+        "organization_order": 999,
+        "profile_order": 999,
+        "subgroup": "",
+        "subgroup_order": 999,
+    }
     if not path.is_file():
-        return {"description": "", "description_auto": False}
+        return defaults.copy()
     try:
         import yaml
         with open(path, "r", encoding="utf-8") as f:
             data = yaml.safe_load(f) or {}
     except Exception:
-        return {"description": "", "description_auto": False}
+        return defaults.copy()
     if not isinstance(data, dict):
-        return {"description": "", "description_auto": False}
+        return defaults.copy()
+
+    def _order(key: str) -> int:
+        value = data.get(key, 999)
+        return value if isinstance(value, int) and not isinstance(value, bool) else 999
+
     return {
         "description": str(data.get("description") or "").strip(),
         "description_auto": bool(data.get("description_auto", False)),
+        "display_name": str(data.get("display_name") or "").strip(),
+        "organization": str(data.get("organization") or "").strip(),
+        "organization_order": _order("organization_order"),
+        "profile_order": _order("profile_order"),
+        "subgroup": str(data.get("subgroup") or "").strip(),
+        "subgroup_order": _order("subgroup_order"),
     }
 
 
@@ -842,6 +872,12 @@ def write_profile_meta(
     *,
     description: Optional[str] = None,
     description_auto: Optional[bool] = None,
+    display_name: Optional[str] = None,
+    organization: Optional[str] = None,
+    organization_order: Optional[int] = None,
+    profile_order: Optional[int] = None,
+    subgroup: Optional[str] = None,
+    subgroup_order: Optional[int] = None,
 ) -> None:
     """Update ``<profile_dir>/profile.yaml`` in place.
 
@@ -866,6 +902,18 @@ def write_profile_meta(
         existing["description"] = description.strip()
     if description_auto is not None:
         existing["description_auto"] = bool(description_auto)
+    if display_name is not None:
+        existing["display_name"] = display_name.strip()
+    if organization is not None:
+        existing["organization"] = organization.strip()
+    if organization_order is not None:
+        existing["organization_order"] = int(organization_order)
+    if profile_order is not None:
+        existing["profile_order"] = int(profile_order)
+    if subgroup is not None:
+        existing["subgroup"] = subgroup.strip()
+    if subgroup_order is not None:
+        existing["subgroup_order"] = int(subgroup_order)
     with open(path, "w", encoding="utf-8") as f:
         yaml.safe_dump(existing, f, sort_keys=False, default_flow_style=False)
 
@@ -899,6 +947,12 @@ def list_profiles() -> List[ProfileInfo]:
             distribution_source=dist_source,
             description=meta.get("description", ""),
             description_auto=meta.get("description_auto", False),
+            display_name=meta.get("display_name", ""),
+            organization=meta.get("organization", ""),
+            organization_order=meta.get("organization_order", 999),
+            profile_order=meta.get("profile_order", 999),
+            subgroup=meta.get("subgroup", ""),
+            subgroup_order=meta.get("subgroup_order", 999),
         ))
 
     # Named profiles
@@ -941,6 +995,12 @@ def list_profiles() -> List[ProfileInfo]:
                 distribution_source=dist_source,
                 description=meta.get("description", ""),
                 description_auto=meta.get("description_auto", False),
+                display_name=meta.get("display_name", ""),
+                organization=meta.get("organization", ""),
+                organization_order=meta.get("organization_order", 999),
+                profile_order=meta.get("profile_order", 999),
+                subgroup=meta.get("subgroup", ""),
+                subgroup_order=meta.get("subgroup_order", 999),
             ))
 
     return profiles

@@ -60,6 +60,31 @@ class TestContextFileCwd:
         assert _captured_context_cwd(_make_agent()) == tmp_path
 
 
+class TestKoreanHumanFacingGuidance:
+    def test_injected_for_every_profile_even_without_kanban_tools(self):
+        stable = _stable_prompt(_make_agent(valid_tool_names=[]))
+
+        assert "# 사람 대상 메시지 언어 정책" in stable
+        assert "한국어를 기본" in stable
+
+    def test_injected_independently_of_custom_soul(self):
+        agent = _make_agent(load_soul_identity=True, valid_tool_names=[])
+        with (
+            patch("run_agent.load_soul_md", return_value="CUSTOM PROFILE SOUL"),
+            patch("run_agent.build_nous_subscription_prompt", return_value=""),
+            patch("run_agent.build_environment_hints", return_value=""),
+            patch("run_agent.build_context_files_prompt", return_value=""),
+        ):
+            stable = build_system_prompt_parts(agent)["stable"]
+
+        assert "CUSTOM PROFILE SOUL" in stable
+        assert "# 사람 대상 메시지 언어 정책" in stable
+        assert "`kanban_comment` body" in stable
+        assert "`kanban_complete` summary/result/metadata" in stable
+        assert "`kanban_block` reason" in stable
+        assert "machine-readable 식별자와 원문 증거" in stable
+
+
 def _stable_prompt(agent):
     with (
         patch("run_agent.load_soul_md", return_value=""),

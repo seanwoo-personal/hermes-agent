@@ -1088,8 +1088,21 @@
 
     // --- render -------------------------------------------------------------
     if (loading && !boardData) {
-      return h("div", { className: "p-8 text-sm text-muted-foreground" },
-        tx(t, "loading", "Loading Kanban board…"));
+      return h(React.Fragment, null,
+        h("div", { className: "p-8 text-sm text-muted-foreground" },
+          tx(t, "loading", "Loading Kanban board…")),
+        selectedTaskId ? h(TaskDrawer, {
+          taskId: selectedTaskId,
+          boardSlug: board,
+          onClose: function () { setSelectedTaskId(null); },
+          onOpenTask: setSelectedTaskId,
+          onRefresh: loadBoard,
+          renderMarkdown: !config || config.render_markdown !== false,
+          allTasks: [],
+          assignees: [],
+          eventTick: taskEventTick[selectedTaskId] || 0,
+        }) : null,
+      );
     }
     if (error && !boardData) {
       return h(Card, null,

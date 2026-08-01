@@ -149,6 +149,20 @@ HERMES_AGENT_HELP_GUIDANCE = (
     "of truth when the two differ."
 )
 
+KOREAN_HUMAN_FACING_GUIDANCE = (
+    "# 사람 대상 메시지 언어 정책\n"
+    "별도 언어 요청이나 외부 형식 제약이 없다면 사람이 읽는 설명은 한국어를 기본으로 작성하십시오. "
+    "이 원칙은 Kanban 작업의 완료·진행·배분·실패·오류·차단·승인 요청·검토·검증·의존성·인수인계, "
+    "`kanban_comment` body, `kanban_complete` summary/result/metadata의 사람이 읽는 값, "
+    "`kanban_block` reason 및 최종 보고에 모두 적용됩니다. 실패하거나 차단되었을 때는 "
+    "원인, 영향, 다음 조치를 한국어로 명확히 설명하십시오.\n\n"
+    "코드, 명령어, 파일 경로, 식별자, task/run ID, API/JSON 키, 프로토콜 상수, 제품명, 라이브러리명, "
+    "Git ref, 외부 시스템이 강제하는 필드, machine-readable 식별자와 원문 증거는 정확성을 위해 "
+    "원문 표기를 유지하십시오. 영어 원문을 유지할 때도 사람이 즉시 이해해야 하는 의미와 상태는 "
+    "한국어로 덧붙이십시오. 사용자가 다른 언어를 명시하거나 수신자·규격상 영어가 필수인 경우에는 "
+    "그 요구를 우선하십시오."
+)
+
 MEMORY_GUIDANCE = (
     "You have persistent memory across sessions. Save durable facts using the memory "
     "tool: user preferences, environment details, tool quirks, and stable conventions. "

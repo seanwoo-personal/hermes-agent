@@ -50,6 +50,7 @@ import { Checkbox } from "@nous-research/ui/ui/components/checkbox";
 import { useI18n } from "@/i18n";
 import { usePageHeader } from "@/contexts/usePageHeader";
 import { cn, themedBody } from "@/lib/utils";
+import { groupProfiles } from "@/lib/profile-groups";
 
 // Mirrors hermes_cli/profiles.py::_PROFILE_ID_RE so we can reject obviously
 // invalid names (uppercase, spaces, …) before round-tripping a doomed POST.
@@ -261,6 +262,7 @@ function ProfileActionsMenu({
 export default function ProfilesPage() {
   const navigate = useNavigate();
   const [profiles, setProfiles] = useState<ProfileInfo[]>([]);
+  const profileGroups = useMemo(() => groupProfiles(profiles), [profiles]);
   const [activeInfo, setActiveInfo] = useState<ActiveProfileInfo | null>(null);
   // Agent work status view (read-health + per-profile entries). A missing key
   // means Idle *only when the read was healthy* (`ok`); otherwise a missing
@@ -1122,8 +1124,50 @@ export default function ProfilesPage() {
           </Card>
         )}
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {profiles.map((p) => {
+        <div className="flex flex-col gap-6">
+          {profileGroups.map((group) => {
+            const headingId = `profile-group-${group.name
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, "-")}`;
+            const entries: Array<
+              | { kind: "profile"; profile: ProfileInfo }
+              | { kind: "subgroup"; name: string; count: number }
+            > = [
+              ...group.profiles.map((profile) => ({ kind: "profile" as const, profile })),
+              ...group.subgroups.flatMap((subgroup) => [
+                { kind: "subgroup" as const, name: subgroup.name, count: subgroup.profiles.length },
+                ...subgroup.profiles.map((profile) => ({ kind: "profile" as const, profile })),
+              ]),
+            ];
+            const profileCount = group.profiles.length
+              + group.subgroups.reduce((sum, subgroup) => sum + subgroup.profiles.length, 0);
+            return (
+              <section key={group.name} aria-labelledby={headingId}>
+                <div className="mb-2 flex items-center gap-2 border-b border-border/60 pb-2">
+                  <h3
+                    id={headingId}
+                    className="font-mondwest text-sm tracking-wide text-foreground"
+                  >
+                    {group.name}
+                  </h3>
+                  <Badge tone="outline">{profileCount}</Badge>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  {entries.map((entry) => {
+            if (entry.kind === "subgroup") {
+              return (
+                <div
+                  key={`subgroup-${group.name}-${entry.name}`}
+                  className="col-span-full mt-2 flex items-center gap-2 border-b border-border/40 pb-2"
+                >
+                  <h4 className="text-xs font-semibold tracking-wide text-muted-foreground">
+                    {entry.name}
+                  </h4>
+                  <Badge tone="outline">{entry.count}</Badge>
+                </div>
+              );
+            }
+            const p = entry.profile;
             const isRenaming = renamingFrom === p.name;
             const isEditingSoul = editingSoulFor === p.name;
             const isEditingDesc = editingDescFor === p.name;
@@ -1190,8 +1234,14 @@ export default function ProfilesPage() {
                       <div className="flex items-start gap-2">
                         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
                           <span className="font-medium text-sm truncate">
-                            {p.name}
+                            {p.display_name || p.name}
                           </span>
+
+                          {p.display_name && p.display_name !== p.name && (
+                            <span className="font-mono text-[10px] text-muted-foreground">
+                              {p.name}
+                            </span>
+                          )}
 
                           {active && (
                             <Badge tone="success">{L.activeBadge}</Badge>
@@ -1344,6 +1394,10 @@ export default function ProfilesPage() {
                   )}
                 </CardContent>
               </Card>
+            );
+                  })}
+                </div>
+              </section>
             );
           })}
         </div>
